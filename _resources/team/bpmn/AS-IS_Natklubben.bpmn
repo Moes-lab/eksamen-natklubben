@@ -1,0 +1,612 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0"
+                  xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0"
+                  xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+                  id="Definitions_Natklubben_ASIS"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="Camunda Modeler"
+                  exporterVersion="5.30.0"
+                  modeler:executionPlatform="Camunda Cloud"
+                  modeler:executionPlatformVersion="8.6.0">
+
+  <!-- ===================== COLLABORATION ===================== -->
+  <bpmn:collaboration id="Collaboration_Natklubben">
+    <bpmn:documentation>AS-IS: Fra booking til aftenens opgørelse. Udledt af SIPOC_Natklubben.md og SIPOC.png. Farver: grøn = VA, orange = NNVA, rød = NVA.</bpmn:documentation>
+    <bpmn:participant id="Participant_Natklubben" name="Natklubben" processRef="Process_Natklubben_ASIS" />
+    <bpmn:participant id="Participant_DJ" name="DJs og agenter" />
+    <bpmn:participant id="Participant_Gaester" name="Gæster" />
+    <bpmn:participant id="Participant_Ejerne" name="Ejerne" />
+
+    <bpmn:messageFlow id="MF_ForespLokal" name="Forespørgsel" sourceRef="Task_02a_KontaktLokal" targetRef="Participant_DJ" />
+    <bpmn:messageFlow id="MF_Garanti" name="Skriftlig garanti" sourceRef="Task_03a_BekraeftLokal" targetRef="Participant_DJ" />
+    <bpmn:messageFlow id="MF_ForespAgent" name="Forespørgsel via agent" sourceRef="Task_02b_KontaktAgent" targetRef="Participant_DJ" />
+    <bpmn:messageFlow id="MF_Kontrakt" name="Kontrakt og halvt honorar" sourceRef="Task_03b_BekraeftInternational" targetRef="Participant_DJ" />
+    <bpmn:messageFlow id="MF_Pressemateriale" name="Billeder og beskrivelser" sourceRef="Participant_DJ" targetRef="Task_04_SamlMateriale" />
+    <bpmn:messageFlow id="MF_Program" name="Månedsprogram / RA-event" sourceRef="Task_05_UdgivProgram" targetRef="Participant_Gaester" />
+    <bpmn:messageFlow id="MF_Stories" name="Instagram-stories" sourceRef="Task_06_Stories" targetRef="Participant_Gaester" />
+    <bpmn:messageFlow id="MF_Entre" name="Entré / gæsteliste / bakkemønt" sourceRef="Participant_Gaester" targetRef="Task_08_Gaester" />
+    <bpmn:messageFlow id="MF_Excel" name="Excel-tal til månedsregnskab" sourceRef="Task_12_Excel" targetRef="Participant_Ejerne" />
+  </bpmn:collaboration>
+
+  <!-- ===================== PROCESS ===================== -->
+  <bpmn:process id="Process_Natklubben_ASIS" name="Fra booking til aftenens opgørelse (AS-IS)" isExecutable="false">
+
+    <bpmn:laneSet id="LaneSet_Natklubben">
+      <bpmn:lane id="Lane_Bookeren" name="Bookeren">
+        <bpmn:flowNodeRef>Start_NytProgram</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_01_VaelgDJs</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_LokalInternational</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_02a_KontaktLokal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_03a_BekraeftLokal</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_02b_KontaktAgent</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_03b_BekraeftInternational</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_BookingJoin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_04_SamlMateriale</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_Brugbar</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_04r_Omskriv</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_BrugbarJoin</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_05_UdgivProgram</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Timer_Eventuge</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_06_Stories</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Timer_Aabning</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_07_ModtagDJ</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AftenSplit</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_09_DJSpiller</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_Aftenholdet" name="Aftenholdet (dør, bar, garderobe)">
+        <bpmn:flowNodeRef>Task_08_Gaester</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Gateway_AftenJoin</bpmn:flowNodeRef>
+      </bpmn:lane>
+      <bpmn:lane id="Lane_ShiftManager" name="Shift manageren">
+        <bpmn:flowNodeRef>Timer_Lukning</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_10_Optaelling</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_11_NightReport</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>Task_12_Excel</bpmn:flowNodeRef>
+        <bpmn:flowNodeRef>End_Opgjort</bpmn:flowNodeRef>
+      </bpmn:lane>
+    </bpmn:laneSet>
+
+    <!-- Fase 1: Booking -->
+    <bpmn:startEvent id="Start_NytProgram" name="Nyt månedsprogram skal planlægges">
+      <bpmn:outgoing>Flow_01</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_Start" />
+    </bpmn:startEvent>
+
+    <bpmn:task id="Task_01_VaelgDJs" name="1. Vælg dato, genre og DJs til aftenens publikum">
+      <bpmn:documentation>VA. Kernen i gæstens oplevelse. Ifølge bookeren giver gode DJs bedre tal end hypede navne.</bpmn:documentation>
+      <bpmn:incoming>Flow_01</bpmn:incoming>
+      <bpmn:outgoing>Flow_02</bpmn:outgoing>
+      <bpmn:property id="Property_T01" name="__targetRef_placeholder" />
+      <bpmn:dataInputAssociation id="DIA_TidligereReports">
+        <bpmn:sourceRef>DataStore_TidligereReports</bpmn:sourceRef>
+        <bpmn:targetRef>Property_T01</bpmn:targetRef>
+      </bpmn:dataInputAssociation>
+    </bpmn:task>
+
+    <bpmn:exclusiveGateway id="Gateway_LokalInternational" name="Lokal eller international DJ?">
+      <bpmn:incoming>Flow_02</bpmn:incoming>
+      <bpmn:outgoing>Flow_03_Lokal</bpmn:outgoing>
+      <bpmn:outgoing>Flow_04_International</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:task id="Task_02a_KontaktLokal" name="2a. Kontakt lokal DJ direkte">
+      <bpmn:documentation>NNVA. Nødvendigt koordineringsarbejde (mail/telefon).</bpmn:documentation>
+      <bpmn:incoming>Flow_03_Lokal</bpmn:incoming>
+      <bpmn:outgoing>Flow_05</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_03a_BekraeftLokal" name="3a. Bekræft med skriftlig garanti og honorar">
+      <bpmn:documentation>NNVA. Lokale bookinger bekræftes med skriftlig garanti.</bpmn:documentation>
+      <bpmn:incoming>Flow_05</bpmn:incoming>
+      <bpmn:outgoing>Flow_07</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_02b_KontaktAgent" name="2b. Kontakt international DJ via agent">
+      <bpmn:documentation>NNVA. Internationale DJs bookes via agenter.</bpmn:documentation>
+      <bpmn:incoming>Flow_04_International</bpmn:incoming>
+      <bpmn:outgoing>Flow_06</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:task id="Task_03b_BekraeftInternational" name="3b. Kontrakt, halvt honorar forud, fly og hotel">
+      <bpmn:documentation>NNVA. Internationale bookinger kræver kontrakt, halvt honorar på forhånd, fly og hotel.</bpmn:documentation>
+      <bpmn:incoming>Flow_06</bpmn:incoming>
+      <bpmn:outgoing>Flow_08</bpmn:outgoing>
+    </bpmn:task>
+
+    <bpmn:exclusiveGateway id="Gateway_BookingJoin">
+      <bpmn:incoming>Flow_07</bpmn:incoming>
+      <bpmn:incoming>Flow_08</bpmn:incoming>
+      <bpmn:outgoing>Flow_09</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <!-- Fase 2: Markedsføring -->
+    <bpmn:userTask id="Task_04_SamlMateriale" name="4. Saml billeder og DJ-beskrivelser">
+      <bpmn:documentation>NNVA. Udføres af bookeren / manageren. Press kits mangler ofte.</bpmn:documentation>
+      <bpmn:incoming>Flow_09</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_Brugbar" name="Er DJ-beskrivelsen brugbar?">
+      <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_11_Ja</bpmn:outgoing>
+      <bpmn:outgoing>Flow_12_Nej</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="Task_04r_Omskriv" name="Omskriv ubrugelig DJ-beskrivelse (spild)">
+      <bpmn:documentation>NVA - WASTE-01. Omarbejde/overprocessing: teksten skrives om, før eventet kan annonceres.</bpmn:documentation>
+      <bpmn:incoming>Flow_12_Nej</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:exclusiveGateway id="Gateway_BrugbarJoin">
+      <bpmn:incoming>Flow_11_Ja</bpmn:incoming>
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+
+    <bpmn:userTask id="Task_05_UdgivProgram" name="5. Udgiv månedsprogram og opret event på Resident Advisor">
+      <bpmn:documentation>NNVA. Månedsplanen lægges ud i starten af måneden.</bpmn:documentation>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <bpmn:intermediateCatchEvent id="Timer_Eventuge" name="Eventugen starter">
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_Eventuge" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:userTask id="Task_06_Stories" name="6. Del Instagram-stories i eventugen">
+      <bpmn:documentation>NNVA. Deles automatisk til Facebook. Ikke på TikTok (alkoholindhold tages ned).</bpmn:documentation>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
+    </bpmn:userTask>
+
+    <!-- Fase 3: Afvikling af aftenen -->
+    <bpmn:intermediateCatchEvent id="Timer_Aabning" name="Klubaftenen åbner">
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:outgoing>Flow_18</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_Aabning" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:manualTask id="Task_07_ModtagDJ" name="7. Tag imod DJ&#39;en og gennemgå pult og udstyr">
+      <bpmn:documentation>NNVA. Ved internationale DJs også afhentning i lufthavnen, hotel og artist dinner.</bpmn:documentation>
+      <bpmn:incoming>Flow_18</bpmn:incoming>
+      <bpmn:outgoing>Flow_19</bpmn:outgoing>
+    </bpmn:manualTask>
+
+    <bpmn:parallelGateway id="Gateway_AftenSplit">
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:outgoing>Flow_20</bpmn:outgoing>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
+    </bpmn:parallelGateway>
+
+    <bpmn:manualTask id="Task_09_DJSpiller" name="9. DJ&#39;en spiller – bookeren tilpasser lys og lyd">
+      <bpmn:documentation>VA. Kerneproduktet: musik, lys og lyd. Bookeren observerer publikums reaktion.</bpmn:documentation>
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+      <bpmn:outgoing>Flow_22</bpmn:outgoing>
+    </bpmn:manualTask>
+
+    <bpmn:manualTask id="Task_08_Gaester" name="8. Tag imod gæster og betjen bar og garderobe">
+      <bpmn:documentation>VA. Entré, drinks og garderobe - her opstår omsætningen.</bpmn:documentation>
+      <bpmn:incoming>Flow_21</bpmn:incoming>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+    </bpmn:manualTask>
+
+    <bpmn:parallelGateway id="Gateway_AftenJoin">
+      <bpmn:incoming>Flow_22</bpmn:incoming>
+      <bpmn:incoming>Flow_23</bpmn:incoming>
+      <bpmn:outgoing>Flow_24</bpmn:outgoing>
+    </bpmn:parallelGateway>
+
+    <!-- Fase 4: Opgørelse -->
+    <bpmn:intermediateCatchEvent id="Timer_Lukning" name="Klubben lukker">
+      <bpmn:incoming>Flow_24</bpmn:incoming>
+      <bpmn:outgoing>Flow_25</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_Lukning" />
+    </bpmn:intermediateCatchEvent>
+
+    <bpmn:manualTask id="Task_10_Optaelling" name="10. ⭐ Tæl op ved lukning og saml observationer">
+      <bpmn:documentation>NNVA + løsningsfokus. Tal fra entré, bar og garderobe tælles op; aftenholdets noter samles.</bpmn:documentation>
+      <bpmn:incoming>Flow_25</bpmn:incoming>
+      <bpmn:outgoing>Flow_26</bpmn:outgoing>
+    </bpmn:manualTask>
+
+    <bpmn:userTask id="Task_11_NightReport" name="11. ⭐ Mail night report (lineup, stemning, hændelser)">
+      <bpmn:documentation>NNVA + løsningsfokus. Dokument med dato, event, lineup og noter mailes og gemmes i en mappe.</bpmn:documentation>
+      <bpmn:incoming>Flow_26</bpmn:incoming>
+      <bpmn:outgoing>Flow_27</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DOA_NightReport">
+        <bpmn:targetRef>DataStore_NightReports</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+
+    <bpmn:userTask id="Task_12_Excel" name="12. ⭐ Saml bar- og garderobetal i Excel">
+      <bpmn:documentation>NNVA + løsningsfokus. Indebar, udebar og garderobe skrives i Excel-ark, adskilt fra night reporten.</bpmn:documentation>
+      <bpmn:incoming>Flow_27</bpmn:incoming>
+      <bpmn:outgoing>Flow_28</bpmn:outgoing>
+      <bpmn:dataOutputAssociation id="DOA_Excel">
+        <bpmn:targetRef>DataObjectRef_Excel</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:userTask>
+
+    <bpmn:endEvent id="End_Opgjort" name="Aftenen er opgjort">
+      <bpmn:incoming>Flow_28</bpmn:incoming>
+    </bpmn:endEvent>
+
+    <!-- Data -->
+    <bpmn:dataStoreReference id="DataStore_TidligereReports" name="Mailmappe med tidligere night reports" />
+    <bpmn:dataStoreReference id="DataStore_NightReports" name="Mailmappe (night reports)" />
+    <bpmn:dataObjectReference id="DataObjectRef_Excel" name="Excel-ark (indebar, udebar, garderobe)" dataObjectRef="DataObject_Excel" />
+    <bpmn:dataObject id="DataObject_Excel" />
+
+    <!-- Sequence flows -->
+    <bpmn:sequenceFlow id="Flow_01" sourceRef="Start_NytProgram" targetRef="Task_01_VaelgDJs" />
+    <bpmn:sequenceFlow id="Flow_02" sourceRef="Task_01_VaelgDJs" targetRef="Gateway_LokalInternational" />
+    <bpmn:sequenceFlow id="Flow_03_Lokal" name="Lokal" sourceRef="Gateway_LokalInternational" targetRef="Task_02a_KontaktLokal" />
+    <bpmn:sequenceFlow id="Flow_04_International" name="International" sourceRef="Gateway_LokalInternational" targetRef="Task_02b_KontaktAgent" />
+    <bpmn:sequenceFlow id="Flow_05" sourceRef="Task_02a_KontaktLokal" targetRef="Task_03a_BekraeftLokal" />
+    <bpmn:sequenceFlow id="Flow_06" sourceRef="Task_02b_KontaktAgent" targetRef="Task_03b_BekraeftInternational" />
+    <bpmn:sequenceFlow id="Flow_07" sourceRef="Task_03a_BekraeftLokal" targetRef="Gateway_BookingJoin" />
+    <bpmn:sequenceFlow id="Flow_08" sourceRef="Task_03b_BekraeftInternational" targetRef="Gateway_BookingJoin" />
+    <bpmn:sequenceFlow id="Flow_09" sourceRef="Gateway_BookingJoin" targetRef="Task_04_SamlMateriale" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_04_SamlMateriale" targetRef="Gateway_Brugbar" />
+    <bpmn:sequenceFlow id="Flow_11_Ja" name="Ja" sourceRef="Gateway_Brugbar" targetRef="Gateway_BrugbarJoin" />
+    <bpmn:sequenceFlow id="Flow_12_Nej" name="Nej" sourceRef="Gateway_Brugbar" targetRef="Task_04r_Omskriv" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Task_04r_Omskriv" targetRef="Gateway_BrugbarJoin" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Gateway_BrugbarJoin" targetRef="Task_05_UdgivProgram" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_05_UdgivProgram" targetRef="Timer_Eventuge" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Timer_Eventuge" targetRef="Task_06_Stories" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Task_06_Stories" targetRef="Timer_Aabning" />
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Timer_Aabning" targetRef="Task_07_ModtagDJ" />
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Task_07_ModtagDJ" targetRef="Gateway_AftenSplit" />
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Gateway_AftenSplit" targetRef="Task_09_DJSpiller" />
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Gateway_AftenSplit" targetRef="Task_08_Gaester" />
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Task_09_DJSpiller" targetRef="Gateway_AftenJoin" />
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Task_08_Gaester" targetRef="Gateway_AftenJoin" />
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Gateway_AftenJoin" targetRef="Timer_Lukning" />
+    <bpmn:sequenceFlow id="Flow_25" sourceRef="Timer_Lukning" targetRef="Task_10_Optaelling" />
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="Task_10_Optaelling" targetRef="Task_11_NightReport" />
+    <bpmn:sequenceFlow id="Flow_27" sourceRef="Task_11_NightReport" targetRef="Task_12_Excel" />
+    <bpmn:sequenceFlow id="Flow_28" sourceRef="Task_12_Excel" targetRef="End_Opgjort" />
+
+    <!-- Annotations -->
+    <bpmn:textAnnotation id="Annot_Legend">
+      <bpmn:text>Farvekode (Lean, set fra gæstens oplevelse):
+Grøn = Value Added (VA)
+Orange = Necessary Non-Value Added (NNVA)
+Rød = Non-Value Added (NVA / spild)
+⭐ = Løsningsfokus (datagab trin 10–12)</bpmn:text>
+    </bpmn:textAnnotation>
+
+    <bpmn:textAnnotation id="Annot_Spild4">
+      <bpmn:text>Spild (NVA) ved trin 4: ubrugelig DJ-tekst skrives om, før eventet kan annonceres</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_Spild4" associationDirection="None" sourceRef="Annot_Spild4" targetRef="Task_04r_Omskriv" />
+
+    <bpmn:textAnnotation id="Annot_International">
+      <bpmn:text>Internationale DJs: afhentning i lufthavn, hotel og artist dinner</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_International" associationDirection="None" sourceRef="Annot_International" targetRef="Task_07_ModtagDJ" />
+
+    <bpmn:textAnnotation id="Annot_Doer">
+      <bpmn:text>Entrépris, gæsteliste og bakkemønt. Torsdag 18+, fredag og lørdag 21+</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_Doer" associationDirection="None" sourceRef="Annot_Doer" targetRef="Task_08_Gaester" />
+
+    <bpmn:textAnnotation id="Annot_Datagab">
+      <bpmn:text>⭐ Datagab (trin 10–12): lineup og stemning i night report, salgstal i Excel, udgifter i månedsregnskab. Uklart hvem der registrerer hvad, og om gæsteliste/bakkemønt tælles med. Resultat pr. klubaften kan ikke aflæses ved lukning.</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="Assoc_Datagab" associationDirection="None" sourceRef="Annot_Datagab" targetRef="Task_10_Optaelling" />
+  </bpmn:process>
+
+  <!-- ===================== DIAGRAM ===================== -->
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="Collaboration_Natklubben">
+
+      <!-- Pools & lanes -->
+      <bpmndi:BPMNShape id="Participant_Natklubben_di" bpmnElement="Participant_Natklubben" isHorizontal="true">
+        <dc:Bounds x="160" y="160" width="2760" height="710" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Bookeren_di" bpmnElement="Lane_Bookeren" isHorizontal="true">
+        <dc:Bounds x="190" y="160" width="2730" height="340" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_Aftenholdet_di" bpmnElement="Lane_Aftenholdet" isHorizontal="true">
+        <dc:Bounds x="190" y="500" width="2730" height="150" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Lane_ShiftManager_di" bpmnElement="Lane_ShiftManager" isHorizontal="true">
+        <dc:Bounds x="190" y="650" width="2730" height="220" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_DJ_di" bpmnElement="Participant_DJ" isHorizontal="true">
+        <dc:Bounds x="300" y="40" width="760" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Gaester_di" bpmnElement="Participant_Gaester" isHorizontal="true">
+        <dc:Bounds x="1350" y="930" width="850" height="60" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Participant_Ejerne_di" bpmnElement="Participant_Ejerne" isHorizontal="true">
+        <dc:Bounds x="2300" y="930" width="620" height="60" />
+      </bpmndi:BPMNShape>
+
+      <!-- Fase 1 -->
+      <bpmndi:BPMNShape id="Start_NytProgram_di" bpmnElement="Start_NytProgram">
+        <dc:Bounds x="252" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="226" y="265" width="88" height="40" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_01_VaelgDJs_di" bpmnElement="Task_01_VaelgDJs" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="330" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_LokalInternational_di" bpmnElement="Gateway_LokalInternational" isMarkerVisible="true">
+        <dc:Bounds x="475" y="215" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="457" y="172" width="86" height="40" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_02a_KontaktLokal_di" bpmnElement="Task_02a_KontaktLokal" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="560" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_03a_BekraeftLokal_di" bpmnElement="Task_03a_BekraeftLokal" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="700" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_02b_KontaktAgent_di" bpmnElement="Task_02b_KontaktAgent" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="560" y="330" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_03b_BekraeftInternational_di" bpmnElement="Task_03b_BekraeftInternational" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="700" y="330" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_BookingJoin_di" bpmnElement="Gateway_BookingJoin" isMarkerVisible="true">
+        <dc:Bounds x="845" y="215" width="50" height="50" />
+      </bpmndi:BPMNShape>
+
+      <!-- Fase 2 -->
+      <bpmndi:BPMNShape id="Task_04_SamlMateriale_di" bpmnElement="Task_04_SamlMateriale" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="930" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_Brugbar_di" bpmnElement="Gateway_Brugbar" isMarkerVisible="true">
+        <dc:Bounds x="1075" y="215" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1057" y="172" width="86" height="40" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_04r_Omskriv_di" bpmnElement="Task_04r_Omskriv" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+        <dc:Bounds x="1160" y="330" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_BrugbarJoin_di" bpmnElement="Gateway_BrugbarJoin" isMarkerVisible="true">
+        <dc:Bounds x="1295" y="215" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_05_UdgivProgram_di" bpmnElement="Task_05_UdgivProgram" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="1380" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Timer_Eventuge_di" bpmnElement="Timer_Eventuge">
+        <dc:Bounds x="1532" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1508" y="265" width="84" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_06_Stories_di" bpmnElement="Task_06_Stories" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="1610" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+
+      <!-- Fase 3 -->
+      <bpmndi:BPMNShape id="Timer_Aabning_di" bpmnElement="Timer_Aabning">
+        <dc:Bounds x="1762" y="222" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1736" y="265" width="88" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_07_ModtagDJ_di" bpmnElement="Task_07_ModtagDJ" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="1840" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AftenSplit_di" bpmnElement="Gateway_AftenSplit">
+        <dc:Bounds x="1985" y="215" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_09_DJSpiller_di" bpmnElement="Task_09_DJSpiller" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="2080" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_08_Gaester_di" bpmnElement="Task_08_Gaester" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+        <dc:Bounds x="2080" y="535" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Gateway_AftenJoin_di" bpmnElement="Gateway_AftenJoin">
+        <dc:Bounds x="2225" y="550" width="50" height="50" />
+      </bpmndi:BPMNShape>
+
+      <!-- Fase 4 -->
+      <bpmndi:BPMNShape id="Timer_Lukning_di" bpmnElement="Timer_Lukning">
+        <dc:Bounds x="2322" y="702" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2304" y="745" width="72" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_10_Optaelling_di" bpmnElement="Task_10_Optaelling" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="2410" y="680" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_11_NightReport_di" bpmnElement="Task_11_NightReport" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="2550" y="680" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_12_Excel_di" bpmnElement="Task_12_Excel" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+        <dc:Bounds x="2690" y="680" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Opgjort_di" bpmnElement="End_Opgjort">
+        <dc:Bounds x="2842" y="702" width="36" height="36" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2816" y="745" width="88" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <!-- Data -->
+      <bpmndi:BPMNShape id="DataStore_TidligereReports_di" bpmnElement="DataStore_TidligereReports">
+        <dc:Bounds x="355" y="380" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="320" y="437" width="120" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataStore_NightReports_di" bpmnElement="DataStore_NightReports">
+        <dc:Bounds x="2545" y="795" width="50" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2520" y="850" width="100" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="DataObjectRef_Excel_di" bpmnElement="DataObjectRef_Excel">
+        <dc:Bounds x="2700" y="795" width="36" height="50" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2640" y="850" width="120" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNShape>
+
+      <!-- Annotations -->
+      <bpmndi:BPMNShape id="Annot_Legend_di" bpmnElement="Annot_Legend">
+        <dc:Bounds x="240" y="690" width="320" height="100" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Annot_Spild4_di" bpmnElement="Annot_Spild4" bioc:stroke="#831311" color:border-color="#831311">
+        <dc:Bounds x="1160" y="430" width="220" height="55" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Annot_International_di" bpmnElement="Annot_International">
+        <dc:Bounds x="1820" y="330" width="170" height="70" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Annot_Doer_di" bpmnElement="Annot_Doer">
+        <dc:Bounds x="1740" y="530" width="240" height="55" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Annot_Datagab_di" bpmnElement="Annot_Datagab" bioc:stroke="#bfa100" color:border-color="#bfa100">
+        <dc:Bounds x="1720" y="735" width="260" height="120" />
+      </bpmndi:BPMNShape>
+
+      <!-- Sequence flow edges -->
+      <bpmndi:BPMNEdge id="Flow_01_di" bpmnElement="Flow_01">
+        <di:waypoint x="288" y="240" /><di:waypoint x="330" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_02_di" bpmnElement="Flow_02">
+        <di:waypoint x="430" y="240" /><di:waypoint x="475" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_03_Lokal_di" bpmnElement="Flow_03_Lokal">
+        <di:waypoint x="525" y="240" /><di:waypoint x="560" y="240" />
+        <bpmndi:BPMNLabel><dc:Bounds x="527" y="222" width="27" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_04_International_di" bpmnElement="Flow_04_International">
+        <di:waypoint x="500" y="265" /><di:waypoint x="500" y="370" /><di:waypoint x="560" y="370" />
+        <bpmndi:BPMNLabel><dc:Bounds x="440" y="300" width="58" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_05_di" bpmnElement="Flow_05">
+        <di:waypoint x="660" y="240" /><di:waypoint x="700" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_06_di" bpmnElement="Flow_06">
+        <di:waypoint x="660" y="370" /><di:waypoint x="700" y="370" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_07_di" bpmnElement="Flow_07">
+        <di:waypoint x="800" y="240" /><di:waypoint x="845" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_08_di" bpmnElement="Flow_08">
+        <di:waypoint x="800" y="370" /><di:waypoint x="870" y="370" /><di:waypoint x="870" y="265" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_09_di" bpmnElement="Flow_09">
+        <di:waypoint x="895" y="240" /><di:waypoint x="930" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
+        <di:waypoint x="1030" y="240" /><di:waypoint x="1075" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_11_Ja_di" bpmnElement="Flow_11_Ja">
+        <di:waypoint x="1125" y="240" /><di:waypoint x="1295" y="240" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1202" y="222" width="15" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_12_Nej_di" bpmnElement="Flow_12_Nej">
+        <di:waypoint x="1100" y="265" /><di:waypoint x="1100" y="370" /><di:waypoint x="1160" y="370" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1075" y="300" width="19" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
+        <di:waypoint x="1260" y="370" /><di:waypoint x="1320" y="370" /><di:waypoint x="1320" y="265" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
+        <di:waypoint x="1345" y="240" /><di:waypoint x="1380" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
+        <di:waypoint x="1480" y="240" /><di:waypoint x="1532" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="1568" y="240" /><di:waypoint x="1610" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
+        <di:waypoint x="1710" y="240" /><di:waypoint x="1762" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18">
+        <di:waypoint x="1798" y="240" /><di:waypoint x="1840" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19">
+        <di:waypoint x="1940" y="240" /><di:waypoint x="1985" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20">
+        <di:waypoint x="2035" y="240" /><di:waypoint x="2080" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21">
+        <di:waypoint x="2010" y="265" /><di:waypoint x="2010" y="575" /><di:waypoint x="2080" y="575" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22">
+        <di:waypoint x="2180" y="240" /><di:waypoint x="2250" y="240" /><di:waypoint x="2250" y="550" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23">
+        <di:waypoint x="2180" y="575" /><di:waypoint x="2225" y="575" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
+        <di:waypoint x="2250" y="600" /><di:waypoint x="2250" y="720" /><di:waypoint x="2322" y="720" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
+        <di:waypoint x="2358" y="720" /><di:waypoint x="2410" y="720" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26">
+        <di:waypoint x="2510" y="720" /><di:waypoint x="2550" y="720" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_27_di" bpmnElement="Flow_27">
+        <di:waypoint x="2650" y="720" /><di:waypoint x="2690" y="720" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28">
+        <di:waypoint x="2790" y="720" /><di:waypoint x="2842" y="720" />
+      </bpmndi:BPMNEdge>
+
+      <!-- Message flow edges -->
+      <bpmndi:BPMNEdge id="MF_ForespLokal_di" bpmnElement="MF_ForespLokal">
+        <di:waypoint x="610" y="200" /><di:waypoint x="610" y="100" />
+        <bpmndi:BPMNLabel><dc:Bounds x="540" y="140" width="65" height="14" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Garanti_di" bpmnElement="MF_Garanti">
+        <di:waypoint x="750" y="200" /><di:waypoint x="750" y="100" />
+        <bpmndi:BPMNLabel><dc:Bounds x="755" y="113" width="58" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_ForespAgent_di" bpmnElement="MF_ForespAgent">
+        <di:waypoint x="610" y="330" /><di:waypoint x="610" y="305" /><di:waypoint x="680" y="305" /><di:waypoint x="680" y="100" />
+        <bpmndi:BPMNLabel><dc:Bounds x="620" y="285" width="58" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Kontrakt_di" bpmnElement="MF_Kontrakt">
+        <di:waypoint x="750" y="330" /><di:waypoint x="750" y="305" /><di:waypoint x="820" y="305" /><di:waypoint x="820" y="100" />
+        <bpmndi:BPMNLabel><dc:Bounds x="825" y="150" width="70" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Pressemateriale_di" bpmnElement="MF_Pressemateriale">
+        <di:waypoint x="980" y="100" /><di:waypoint x="980" y="200" />
+        <bpmndi:BPMNLabel><dc:Bounds x="985" y="135" width="70" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Program_di" bpmnElement="MF_Program">
+        <di:waypoint x="1430" y="280" /><di:waypoint x="1430" y="930" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1436" y="880" width="80" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Stories_di" bpmnElement="MF_Stories">
+        <di:waypoint x="1660" y="280" /><di:waypoint x="1660" y="930" />
+        <bpmndi:BPMNLabel><dc:Bounds x="1666" y="880" width="50" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Entre_di" bpmnElement="MF_Entre">
+        <di:waypoint x="2110" y="930" /><di:waypoint x="2110" y="615" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2116" y="880" width="90" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="MF_Excel_di" bpmnElement="MF_Excel">
+        <di:waypoint x="2770" y="760" /><di:waypoint x="2770" y="930" />
+        <bpmndi:BPMNLabel><dc:Bounds x="2776" y="880" width="90" height="27" /></bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+
+      <!-- Data associations -->
+      <bpmndi:BPMNEdge id="DIA_TidligereReports_di" bpmnElement="DIA_TidligereReports">
+        <di:waypoint x="380" y="380" /><di:waypoint x="380" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DOA_NightReport_di" bpmnElement="DOA_NightReport">
+        <di:waypoint x="2590" y="760" /><di:waypoint x="2575" y="795" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="DOA_Excel_di" bpmnElement="DOA_Excel">
+        <di:waypoint x="2720" y="760" /><di:waypoint x="2719" y="795" />
+      </bpmndi:BPMNEdge>
+
+      <!-- Annotation associations -->
+      <bpmndi:BPMNEdge id="Assoc_Spild4_di" bpmnElement="Assoc_Spild4">
+        <di:waypoint x="1210" y="430" /><di:waypoint x="1210" y="410" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_International_di" bpmnElement="Assoc_International">
+        <di:waypoint x="1890" y="330" /><di:waypoint x="1890" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Doer_di" bpmnElement="Assoc_Doer">
+        <di:waypoint x="1980" y="557" /><di:waypoint x="2080" y="550" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_Datagab_di" bpmnElement="Assoc_Datagab">
+        <di:waypoint x="1980" y="800" /><di:waypoint x="2430" y="760" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>
