@@ -3,8 +3,6 @@
                   xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
                   xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
                   xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
-                  xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0"
-                  xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0"
                   xmlns:modeler="http://camunda.org/schema/modeler/1.0"
                   id="Definitions_Natklubben_ASIS"
                   targetNamespace="http://bpmn.io/schema/bpmn"
@@ -15,7 +13,7 @@
 
   <!-- ===================== COLLABORATION ===================== -->
   <bpmn:collaboration id="Collaboration_Natklubben">
-    <bpmn:documentation>AS-IS: Fra booking til aftenens opgørelse. Udledt af SIPOC_Natklubben.md og SIPOC.png. Farver: grøn = VA, orange = NNVA, rød = NVA.</bpmn:documentation>
+    <bpmn:documentation>AS-IS: Fra booking til aftenens opgørelse. Udledt af SIPOC_Natklubben.md og SIPOC.png.</bpmn:documentation>
     <bpmn:participant id="Participant_Natklubben" name="Natklubben" processRef="Process_Natklubben_ASIS" />
     <bpmn:participant id="Participant_DJ" name="DJs og agenter" />
     <bpmn:participant id="Participant_Gaester" name="Gæster" />
@@ -77,7 +75,7 @@
     </bpmn:startEvent>
 
     <bpmn:task id="Task_01_VaelgDJs" name="1. Vælg dato, genre og DJs til aftenens publikum">
-      <bpmn:documentation>VA. Kernen i gæstens oplevelse. Ifølge bookeren giver gode DJs bedre tal end hypede navne.</bpmn:documentation>
+      <bpmn:documentation>Kernen i gæstens oplevelse. Ifølge bookeren giver gode DJs bedre tal end hypede navne.</bpmn:documentation>
       <bpmn:incoming>Flow_01</bpmn:incoming>
       <bpmn:outgoing>Flow_02</bpmn:outgoing>
       <bpmn:property id="Property_T01" name="__targetRef_placeholder" />
@@ -94,25 +92,25 @@
     </bpmn:exclusiveGateway>
 
     <bpmn:task id="Task_02a_KontaktLokal" name="2a. Kontakt lokal DJ direkte">
-      <bpmn:documentation>NNVA. Nødvendigt koordineringsarbejde (mail/telefon).</bpmn:documentation>
+      <bpmn:documentation>Nødvendigt koordineringsarbejde (mail/telefon).</bpmn:documentation>
       <bpmn:incoming>Flow_03_Lokal</bpmn:incoming>
       <bpmn:outgoing>Flow_05</bpmn:outgoing>
     </bpmn:task>
 
     <bpmn:task id="Task_03a_BekraeftLokal" name="3a. Bekræft med skriftlig garanti og honorar">
-      <bpmn:documentation>NNVA. Lokale bookinger bekræftes med skriftlig garanti.</bpmn:documentation>
+      <bpmn:documentation>Lokale bookinger bekræftes med skriftlig garanti.</bpmn:documentation>
       <bpmn:incoming>Flow_05</bpmn:incoming>
       <bpmn:outgoing>Flow_07</bpmn:outgoing>
     </bpmn:task>
 
     <bpmn:task id="Task_02b_KontaktAgent" name="2b. Kontakt international DJ via agent">
-      <bpmn:documentation>NNVA. Internationale DJs bookes via agenter.</bpmn:documentation>
+      <bpmn:documentation>Internationale DJs bookes via agenter.</bpmn:documentation>
       <bpmn:incoming>Flow_04_International</bpmn:incoming>
       <bpmn:outgoing>Flow_06</bpmn:outgoing>
     </bpmn:task>
 
     <bpmn:task id="Task_03b_BekraeftInternational" name="3b. Kontrakt, halvt honorar forud, fly og hotel">
-      <bpmn:documentation>NNVA. Internationale bookinger kræver kontrakt, halvt honorar på forhånd, fly og hotel.</bpmn:documentation>
+      <bpmn:documentation>Internationale bookinger kræver kontrakt, halvt honorar på forhånd, fly og hotel.</bpmn:documentation>
       <bpmn:incoming>Flow_06</bpmn:incoming>
       <bpmn:outgoing>Flow_08</bpmn:outgoing>
     </bpmn:task>
@@ -125,7 +123,7 @@
 
     <!-- Fase 2: Markedsføring -->
     <bpmn:userTask id="Task_04_SamlMateriale" name="4. Saml billeder og DJ-beskrivelser">
-      <bpmn:documentation>NNVA. Udføres af bookeren / manageren. Press kits mangler ofte.</bpmn:documentation>
+      <bpmn:documentation>Udføres af bookeren / manageren. Press kits mangler ofte.</bpmn:documentation>
       <bpmn:incoming>Flow_09</bpmn:incoming>
       <bpmn:outgoing>Flow_10</bpmn:outgoing>
     </bpmn:userTask>
@@ -136,8 +134,8 @@
       <bpmn:outgoing>Flow_12_Nej</bpmn:outgoing>
     </bpmn:exclusiveGateway>
 
-    <bpmn:userTask id="Task_04r_Omskriv" name="Omskriv ubrugelig DJ-beskrivelse (spild)">
-      <bpmn:documentation>NVA - WASTE-01. Omarbejde/overprocessing: teksten skrives om, før eventet kan annonceres.</bpmn:documentation>
+    <bpmn:userTask id="Task_04r_Omskriv" name="Omskriv ubrugelig DJ-beskrivelse">
+      <bpmn:documentation>Teksten skrives om, før eventet kan annonceres.</bpmn:documentation>
       <bpmn:incoming>Flow_12_Nej</bpmn:incoming>
       <bpmn:outgoing>Flow_13</bpmn:outgoing>
     </bpmn:userTask>
@@ -149,7 +147,7 @@
     </bpmn:exclusiveGateway>
 
     <bpmn:userTask id="Task_05_UdgivProgram" name="5. Udgiv månedsprogram og opret event på Resident Advisor">
-      <bpmn:documentation>NNVA. Månedsplanen lægges ud i starten af måneden.</bpmn:documentation>
+      <bpmn:documentation>Månedsplanen lægges ud i starten af måneden.</bpmn:documentation>
       <bpmn:incoming>Flow_14</bpmn:incoming>
       <bpmn:outgoing>Flow_15</bpmn:outgoing>
     </bpmn:userTask>
@@ -161,7 +159,7 @@
     </bpmn:intermediateCatchEvent>
 
     <bpmn:userTask id="Task_06_Stories" name="6. Del Instagram-stories i eventugen">
-      <bpmn:documentation>NNVA. Deles automatisk til Facebook. Ikke på TikTok (alkoholindhold tages ned).</bpmn:documentation>
+      <bpmn:documentation>Deles automatisk til Facebook. Ikke på TikTok (alkoholindhold tages ned).</bpmn:documentation>
       <bpmn:incoming>Flow_16</bpmn:incoming>
       <bpmn:outgoing>Flow_17</bpmn:outgoing>
     </bpmn:userTask>
@@ -174,7 +172,7 @@
     </bpmn:intermediateCatchEvent>
 
     <bpmn:manualTask id="Task_07_ModtagDJ" name="7. Tag imod DJ&#39;en og gennemgå pult og udstyr">
-      <bpmn:documentation>NNVA. Ved internationale DJs også afhentning i lufthavnen, hotel og artist dinner.</bpmn:documentation>
+      <bpmn:documentation>Ved internationale DJs også afhentning i lufthavnen, hotel og artist dinner.</bpmn:documentation>
       <bpmn:incoming>Flow_18</bpmn:incoming>
       <bpmn:outgoing>Flow_19</bpmn:outgoing>
     </bpmn:manualTask>
@@ -186,13 +184,13 @@
     </bpmn:parallelGateway>
 
     <bpmn:manualTask id="Task_09_DJSpiller" name="9. DJ&#39;en spiller – bookeren tilpasser lys og lyd">
-      <bpmn:documentation>VA. Kerneproduktet: musik, lys og lyd. Bookeren observerer publikums reaktion.</bpmn:documentation>
+      <bpmn:documentation>Kerneproduktet: musik, lys og lyd. Bookeren observerer publikums reaktion.</bpmn:documentation>
       <bpmn:incoming>Flow_20</bpmn:incoming>
       <bpmn:outgoing>Flow_22</bpmn:outgoing>
     </bpmn:manualTask>
 
     <bpmn:manualTask id="Task_08_Gaester" name="8. Tag imod gæster og betjen bar og garderobe">
-      <bpmn:documentation>VA. Entré, drinks og garderobe - her opstår omsætningen.</bpmn:documentation>
+      <bpmn:documentation>Entré, drinks og garderobe - her opstår omsætningen.</bpmn:documentation>
       <bpmn:incoming>Flow_21</bpmn:incoming>
       <bpmn:outgoing>Flow_23</bpmn:outgoing>
     </bpmn:manualTask>
@@ -210,14 +208,14 @@
       <bpmn:timerEventDefinition id="TimerDef_Lukning" />
     </bpmn:intermediateCatchEvent>
 
-    <bpmn:manualTask id="Task_10_Optaelling" name="10. ⭐ Tæl op ved lukning og saml observationer">
-      <bpmn:documentation>NNVA + løsningsfokus. Tal fra entré, bar og garderobe tælles op; aftenholdets noter samles.</bpmn:documentation>
+    <bpmn:manualTask id="Task_10_Optaelling" name="10. Tæl op ved lukning og saml observationer">
+      <bpmn:documentation>Tal fra entré, bar og garderobe tælles op; aftenholdets noter samles.</bpmn:documentation>
       <bpmn:incoming>Flow_25</bpmn:incoming>
       <bpmn:outgoing>Flow_26</bpmn:outgoing>
     </bpmn:manualTask>
 
-    <bpmn:userTask id="Task_11_NightReport" name="11. ⭐ Mail night report (lineup, stemning, hændelser)">
-      <bpmn:documentation>NNVA + løsningsfokus. Dokument med dato, event, lineup og noter mailes og gemmes i en mappe.</bpmn:documentation>
+    <bpmn:userTask id="Task_11_NightReport" name="11. Mail night report (lineup, stemning, hændelser)">
+      <bpmn:documentation>Dokument med dato, event, lineup og noter mailes og gemmes i en mappe.</bpmn:documentation>
       <bpmn:incoming>Flow_26</bpmn:incoming>
       <bpmn:outgoing>Flow_27</bpmn:outgoing>
       <bpmn:dataOutputAssociation id="DOA_NightReport">
@@ -225,8 +223,8 @@
       </bpmn:dataOutputAssociation>
     </bpmn:userTask>
 
-    <bpmn:userTask id="Task_12_Excel" name="12. ⭐ Saml bar- og garderobetal i Excel">
-      <bpmn:documentation>NNVA + løsningsfokus. Indebar, udebar og garderobe skrives i Excel-ark, adskilt fra night reporten.</bpmn:documentation>
+    <bpmn:userTask id="Task_12_Excel" name="12. Saml bar- og garderobetal i Excel">
+      <bpmn:documentation>Indebar, udebar og garderobe skrives i Excel-ark, adskilt fra night reporten.</bpmn:documentation>
       <bpmn:incoming>Flow_27</bpmn:incoming>
       <bpmn:outgoing>Flow_28</bpmn:outgoing>
       <bpmn:dataOutputAssociation id="DOA_Excel">
@@ -275,18 +273,6 @@
     <bpmn:sequenceFlow id="Flow_28" sourceRef="Task_12_Excel" targetRef="End_Opgjort" />
 
     <!-- Annotations -->
-    <bpmn:textAnnotation id="Annot_Legend">
-      <bpmn:text>Farvekode (Lean, set fra gæstens oplevelse):
-Grøn = Value Added (VA)
-Orange = Necessary Non-Value Added (NNVA)
-Rød = Non-Value Added (NVA / spild)
-⭐ = Løsningsfokus (datagab trin 10–12)</bpmn:text>
-    </bpmn:textAnnotation>
-
-    <bpmn:textAnnotation id="Annot_Spild4">
-      <bpmn:text>Spild (NVA) ved trin 4: ubrugelig DJ-tekst skrives om, før eventet kan annonceres</bpmn:text>
-    </bpmn:textAnnotation>
-    <bpmn:association id="Assoc_Spild4" associationDirection="None" sourceRef="Annot_Spild4" targetRef="Task_04r_Omskriv" />
 
     <bpmn:textAnnotation id="Annot_International">
       <bpmn:text>Internationale DJs: afhentning i lufthavn, hotel og artist dinner</bpmn:text>
@@ -299,7 +285,7 @@ Rød = Non-Value Added (NVA / spild)
     <bpmn:association id="Assoc_Doer" associationDirection="None" sourceRef="Annot_Doer" targetRef="Task_08_Gaester" />
 
     <bpmn:textAnnotation id="Annot_Datagab">
-      <bpmn:text>⭐ Datagab (trin 10–12): lineup og stemning i night report, salgstal i Excel, udgifter i månedsregnskab. Uklart hvem der registrerer hvad, og om gæsteliste/bakkemønt tælles med. Resultat pr. klubaften kan ikke aflæses ved lukning.</bpmn:text>
+      <bpmn:text>Aftenens data ligger tre steder: night report (mail), Excel-ark og m&#229;nedsregnskab. Uklart hvem der registrerer hvad, og om g&#230;steliste/bakkem&#248;nt t&#230;lles med.</bpmn:text>
     </bpmn:textAnnotation>
     <bpmn:association id="Assoc_Datagab" associationDirection="None" sourceRef="Annot_Datagab" targetRef="Task_10_Optaelling" />
   </bpmn:process>
@@ -336,23 +322,23 @@ Rød = Non-Value Added (NVA / spild)
         <dc:Bounds x="252" y="222" width="36" height="36" />
         <bpmndi:BPMNLabel><dc:Bounds x="226" y="265" width="88" height="40" /></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_01_VaelgDJs_di" bpmnElement="Task_01_VaelgDJs" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+      <bpmndi:BPMNShape id="Task_01_VaelgDJs_di" bpmnElement="Task_01_VaelgDJs">
         <dc:Bounds x="330" y="200" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_LokalInternational_di" bpmnElement="Gateway_LokalInternational" isMarkerVisible="true">
         <dc:Bounds x="475" y="215" width="50" height="50" />
         <bpmndi:BPMNLabel><dc:Bounds x="457" y="172" width="86" height="40" /></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_02a_KontaktLokal_di" bpmnElement="Task_02a_KontaktLokal" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_02a_KontaktLokal_di" bpmnElement="Task_02a_KontaktLokal">
         <dc:Bounds x="560" y="200" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_03a_BekraeftLokal_di" bpmnElement="Task_03a_BekraeftLokal" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_03a_BekraeftLokal_di" bpmnElement="Task_03a_BekraeftLokal">
         <dc:Bounds x="700" y="200" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_02b_KontaktAgent_di" bpmnElement="Task_02b_KontaktAgent" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_02b_KontaktAgent_di" bpmnElement="Task_02b_KontaktAgent">
         <dc:Bounds x="560" y="330" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_03b_BekraeftInternational_di" bpmnElement="Task_03b_BekraeftInternational" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_03b_BekraeftInternational_di" bpmnElement="Task_03b_BekraeftInternational">
         <dc:Bounds x="700" y="330" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_BookingJoin_di" bpmnElement="Gateway_BookingJoin" isMarkerVisible="true">
@@ -360,27 +346,27 @@ Rød = Non-Value Added (NVA / spild)
       </bpmndi:BPMNShape>
 
       <!-- Fase 2 -->
-      <bpmndi:BPMNShape id="Task_04_SamlMateriale_di" bpmnElement="Task_04_SamlMateriale" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_04_SamlMateriale_di" bpmnElement="Task_04_SamlMateriale">
         <dc:Bounds x="930" y="200" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_Brugbar_di" bpmnElement="Gateway_Brugbar" isMarkerVisible="true">
         <dc:Bounds x="1075" y="215" width="50" height="50" />
         <bpmndi:BPMNLabel><dc:Bounds x="1057" y="172" width="86" height="40" /></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_04r_Omskriv_di" bpmnElement="Task_04r_Omskriv" bioc:stroke="#831311" bioc:fill="#ffcdd2" color:background-color="#ffcdd2" color:border-color="#831311">
+      <bpmndi:BPMNShape id="Task_04r_Omskriv_di" bpmnElement="Task_04r_Omskriv">
         <dc:Bounds x="1160" y="330" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_BrugbarJoin_di" bpmnElement="Gateway_BrugbarJoin" isMarkerVisible="true">
         <dc:Bounds x="1295" y="215" width="50" height="50" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_05_UdgivProgram_di" bpmnElement="Task_05_UdgivProgram" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_05_UdgivProgram_di" bpmnElement="Task_05_UdgivProgram">
         <dc:Bounds x="1380" y="200" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Timer_Eventuge_di" bpmnElement="Timer_Eventuge">
         <dc:Bounds x="1532" y="222" width="36" height="36" />
         <bpmndi:BPMNLabel><dc:Bounds x="1508" y="265" width="84" height="27" /></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_06_Stories_di" bpmnElement="Task_06_Stories" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_06_Stories_di" bpmnElement="Task_06_Stories">
         <dc:Bounds x="1610" y="200" width="100" height="80" />
       </bpmndi:BPMNShape>
 
@@ -389,16 +375,16 @@ Rød = Non-Value Added (NVA / spild)
         <dc:Bounds x="1762" y="222" width="36" height="36" />
         <bpmndi:BPMNLabel><dc:Bounds x="1736" y="265" width="88" height="27" /></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_07_ModtagDJ_di" bpmnElement="Task_07_ModtagDJ" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_07_ModtagDJ_di" bpmnElement="Task_07_ModtagDJ">
         <dc:Bounds x="1840" y="200" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_AftenSplit_di" bpmnElement="Gateway_AftenSplit">
         <dc:Bounds x="1985" y="215" width="50" height="50" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_09_DJSpiller_di" bpmnElement="Task_09_DJSpiller" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+      <bpmndi:BPMNShape id="Task_09_DJSpiller_di" bpmnElement="Task_09_DJSpiller">
         <dc:Bounds x="2080" y="200" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_08_Gaester_di" bpmnElement="Task_08_Gaester" bioc:stroke="#205022" bioc:fill="#c8e6c9" color:background-color="#c8e6c9" color:border-color="#205022">
+      <bpmndi:BPMNShape id="Task_08_Gaester_di" bpmnElement="Task_08_Gaester">
         <dc:Bounds x="2080" y="535" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Gateway_AftenJoin_di" bpmnElement="Gateway_AftenJoin">
@@ -410,13 +396,13 @@ Rød = Non-Value Added (NVA / spild)
         <dc:Bounds x="2322" y="702" width="36" height="36" />
         <bpmndi:BPMNLabel><dc:Bounds x="2304" y="745" width="72" height="14" /></bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_10_Optaelling_di" bpmnElement="Task_10_Optaelling" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_10_Optaelling_di" bpmnElement="Task_10_Optaelling">
         <dc:Bounds x="2410" y="680" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_11_NightReport_di" bpmnElement="Task_11_NightReport" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_11_NightReport_di" bpmnElement="Task_11_NightReport">
         <dc:Bounds x="2550" y="680" width="100" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_12_Excel_di" bpmnElement="Task_12_Excel" bioc:stroke="#6b3c00" bioc:fill="#ffe0b2" color:background-color="#ffe0b2" color:border-color="#6b3c00">
+      <bpmndi:BPMNShape id="Task_12_Excel_di" bpmnElement="Task_12_Excel">
         <dc:Bounds x="2690" y="680" width="100" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Opgjort_di" bpmnElement="End_Opgjort">
@@ -439,19 +425,13 @@ Rød = Non-Value Added (NVA / spild)
       </bpmndi:BPMNShape>
 
       <!-- Annotations -->
-      <bpmndi:BPMNShape id="Annot_Legend_di" bpmnElement="Annot_Legend">
-        <dc:Bounds x="240" y="690" width="320" height="100" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Annot_Spild4_di" bpmnElement="Annot_Spild4" bioc:stroke="#831311" color:border-color="#831311">
-        <dc:Bounds x="1160" y="430" width="220" height="55" />
-      </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Annot_International_di" bpmnElement="Annot_International">
         <dc:Bounds x="1820" y="330" width="170" height="70" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Annot_Doer_di" bpmnElement="Annot_Doer">
         <dc:Bounds x="1740" y="530" width="240" height="55" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Annot_Datagab_di" bpmnElement="Annot_Datagab" bioc:stroke="#bfa100" color:border-color="#bfa100">
+      <bpmndi:BPMNShape id="Annot_Datagab_di" bpmnElement="Annot_Datagab">
         <dc:Bounds x="1720" y="735" width="260" height="120" />
       </bpmndi:BPMNShape>
 
@@ -595,9 +575,6 @@ Rød = Non-Value Added (NVA / spild)
       </bpmndi:BPMNEdge>
 
       <!-- Annotation associations -->
-      <bpmndi:BPMNEdge id="Assoc_Spild4_di" bpmnElement="Assoc_Spild4">
-        <di:waypoint x="1210" y="430" /><di:waypoint x="1210" y="410" />
-      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Assoc_International_di" bpmnElement="Assoc_International">
         <di:waypoint x="1890" y="330" /><di:waypoint x="1890" y="280" />
       </bpmndi:BPMNEdge>
