@@ -22,6 +22,28 @@ sammenligne tidligere aftener og vurdere dem ud fra samlede tal frem for mavefor
 
 **Pains:** 1 Datagab · 2 Uklar registrering · 3 Søgning · 4 Ventetid · 5 Mavefornemmelse.
 
+## Clarifications
+
+### Session 2026-12-07
+
+- Data: tre anonymiserede night reports fra Natklubben (modtaget 2026-12-07) → A: Rapporterne
+  er fri tekst på engelsk med et talafsnit (Main bar = indebar, Backyard = udebar, Entrance =
+  entré, Wardrobe = garderobe, Total) samt kassedifference, byttepenge ved start og kontant i alt
+  for indebaren og en liste med noter til opfølgning. Beløb har øre. Rapporterne indeholder hverken
+  gæstetal eller udgifter. Fund, der er indarbejdet i spec'en:
+  - Totalen tastes i dag i hånden og er forkert i én af tre rapporter (kontant i alt var lagt
+    oven i omsætningen) → totaler beregnes altid af systemet (FR-018).
+  - Garderobetallet kunne ikke aflæses en aften ("could not print"), mens udebaren var lukket
+    en anden aften (0 kr.) → "mangler" og "lukket (0 kr.)" er to forskellige registreringer
+    (FR-035).
+  - Kassedifferencen kan være negativ → undtagelse i valideringen (FR-015, FR-036).
+  - En lørdag havde 18+ og 60 kr. i entré → aldersgrænse og entrépris er pr. aften (FR-004).
+  - En dato havde et early event (koncert) efterfulgt af klubaften med fælles tal → én
+    åbningsdag kan have flere events (Å-14).
+- Q: Hvilke udgifter skal indgå, når systemet beregner overskud eller tab for en åbningsdag?
+  (Å-07) → A: C – begge dele vises side om side: dækningsbidrag (indtægter minus aftenens egne
+  udgifter) og fuldt resultat (dækningsbidrag minus en ligelig andel af månedens faste udgifter).
+
 ## User Scenarios & Testing *(mandatory)*
 
 ### User Story 1 - Adgang med roller (Priority: P1)
@@ -78,6 +100,9 @@ Tallene og night reporten kan derefter ses samlet på aftenens dato.
    **Then** er event, arrangør og lineup udfyldt og kan rettes ved ændringer (fx afbud).
 9. **Given** en gemt night report, **When** nogen søger på aftenens dato eller arrangør, **Then**
    bliver night reporten fundet.
+10. **Given** at udebaren var lukket, **When** shift manageren markerer den som lukket, **Then**
+    tæller den som 0 kr. Hvis et tal ikke kunne aflæses (fx kassen kunne ikke printe), **Then**
+    registreres det som "mangler" med en begrundelse, og resultatet er foreløbigt.
 
 ---
 
@@ -123,7 +148,8 @@ måned. Resultat, fordeling og barsalg pr. gæst stemmer med kontrolberegningen.
 **Acceptance Scenarios**:
 
 1. **Given** at en aftens indtægter og udgifter er registreret, **When** manageren åbner aftenen,
-   **Then** vises samlede indtægter, samlede udgifter og resultatet (indtægter minus udgifter).
+   **Then** vises samlede indtægter, aftenens udgifter, dækningsbidraget, aftenens andel af
+   månedens faste udgifter og det fulde resultat side om side.
 2. **Given** at der mangler tal for aftenen, **When** manageren åbner den, **Then** er resultatet
    markeret som foreløbigt, og det står, hvilke tal der mangler.
 3. **Given** at et tal er rettet, **When** aftenen åbnes igen, **Then** er resultatet beregnet ud
@@ -281,6 +307,17 @@ måned ud og åbner barens resultat for en aften med registrerede barudgifter.
 - Nøgletal bygger på én aften: det står tydeligt ved nøgletallene.
 - En brugt udgiftskategori skal fjernes: den kan kun skjules, så gamle tal ikke ændres.
 - Systemet er utilgængeligt ved lukning: tallene kan registreres bagefter på aftenens dato.
+- En indtægtskilde var lukket (fx udebaren pga. sygdom eller vejr): den registreres som lukket og
+  tæller 0 kr. – ikke som "mangler".
+- Et tal kunne ikke aflæses (fx kassen kunne ikke printe): det registreres som "mangler" med en
+  begrundelse og kan tilføjes senere.
+- Kassedifferencen er negativ: den accepteres, fordi en difference kan gå begge veje.
+- En dato har et early event og en klubaften: begge events hører til samme åbningsdag med fælles
+  tal.
+- Månedens faste udgifter er ikke registreret endnu: dækningsbidraget vises, og det fulde resultat
+  står som "mangler faste udgifter".
+- Der tilføjes en åbningsdag i en måned med registrerede faste udgifter: andelen pr. åbningsdag
+  beregnes igen for hele måneden, og ændringen kan ses i historikken.
 
 ## Requirements *(mandatory)*
 
@@ -297,7 +334,9 @@ måned ud og åbner barens resultat for en aften med registrerede barudgifter.
 **Åbningsdage og grunddata**
 
 - **FR-004**: Systemet SKAL have én åbningsdag pr. dato med ugedag, aldersgrænse, entrépris,
-  eventuelle særlige forhold og status (planlagt eller afsluttet).
+  eventuelle særlige forhold og status (planlagt eller afsluttet). Aldersgrænsen foreslås ud fra
+  ugedagen (torsdag 18+, fredag og lørdag 21+), men aldersgrænse og entrépris SKAL kunne ændres
+  for den enkelte aften.
 - **FR-005**: Bookeren SKAL kunne oprette kommende åbningsdage med dato, event, arrangør, lineup og
   entrépris og vælge eksisterende arrangører og DJs i stedet for at oprette dem igen (US-19).
 - **FR-006**: Bookeren SKAL kunne markere en åbningsdag med et særligt forhold (fx skoleferie,
@@ -311,13 +350,20 @@ måned ud og åbner barens resultat for en aften med registrerede barudgifter.
   gæsteliste, bakkemønt og ledsagere. Systemet SKAL vise antal betalende og samlet antal gæster og
   klubbens definition af hver kategori ved feltet (US-15).
 - **FR-009**: Shift manageren SKAL kunne udfylde en night report med dato, event, lineup,
-  arrangør, stemning, problemer og skader, knyttet til samme åbningsdag som aftenens tal. Event,
+  arrangør, stemning, aftenens forløb (fri tekst), problemer og skader samt noter til opfølgning
+  (fx reparationer og mangler), knyttet til samme åbningsdag som aftenens tal. Event,
   arrangør og lineup SKAL være forudfyldt, hvis aftenen er oprettet på forhånd (US-16).
 - **FR-010**: Shift manageren SKAL kunne se, hvad der mangler, og afslutte aftenen. Ved afslutning
   gemmes, hvem der afsluttede, og hvornår (US-17).
 - **FR-011**: Shift manageren SKAL kunne rette aftenens tal, så længe aftenen ikke er afsluttet.
   Resultatet SKAL opdateres med det samme (US-18). Efter afslutning kan kun manageren rette tal
   (antagelse Å-04).
+- **FR-035**: For hver indtægtskilde SKAL shift manageren kunne registrere et beløb, markere
+  kilden som lukket (tæller 0 kr.) eller markere tallet som manglende med en begrundelse (fx
+  "kassen kunne ikke printe"). Et manglende tal kan tilføjes senere.
+- **FR-036**: Shift manageren SKAL kunne registrere indebarens kasseopgørelse: kassedifference
+  (kan være negativ), byttepenge ved start og kontant i alt. Kasseopgørelsen indgår ikke i
+  indtægter eller resultat.
 
 **Udgifter**
 
@@ -330,21 +376,29 @@ måned ud og åbner barens resultat for en aften med registrerede barudgifter.
 
 **Validering og datakvalitet**
 
-- **FR-015**: Systemet SKAL afvise negative beløb, tekst i beløbsfelter, negative tal og
-  decimaltal i gæstetal og vise, hvad der skal rettes (NF-08).
+- **FR-015**: Systemet SKAL afvise negative beløb (undtagen kassedifference), tekst i
+  beløbsfelter, beløb med mere end to decimaler (øre), negative tal og decimaltal i gæstetal og
+  vise, hvad der skal rettes (NF-08).
 - **FR-016**: Et tal, der ikke er registreret, SKAL vises som "mangler" – aldrig som 0.
 - **FR-017**: Systemet SKAL kun gemme antal gæster – aldrig oplysninger om enkelte gæster.
 
 **Resultat og overblik**
 
-- **FR-018**: Systemet SKAL beregne resultatet for en åbningsdag som indtægter i alt minus
-  udgifter i alt og vise det sammen med samlede indtægter og udgifter (US-01, NF-07).
+- **FR-018**: Systemet SKAL for hver åbningsdag beregne og vise side om side (US-01, NF-07):
+  **dækningsbidrag** = indtægter i alt minus aftenens udgifter, og **fuldt resultat** =
+  dækningsbidrag minus aftenens andel af månedens faste udgifter. Alle totaler SKAL beregnes af
+  systemet – de kan ikke tastes.
+- **FR-037**: Manageren SKAL kunne registrere faste udgifter pr. måned i kategorier (fx husleje).
+  Systemet SKAL fordele månedens faste udgifter ligeligt på månedens åbningsdage, og andelene SKAL
+  summe præcis til månedens faste udgifter. Er månedens faste udgifter ikke registreret, vises det
+  fulde resultat som manglende.
 - **FR-019**: Mangler der tal, SKAL resultatet markeres som foreløbigt med en liste over, hvad der
   mangler (US-01).
-- **FR-020**: Systemet SKAL vise resultatet fordelt på hver indtægtskilde og hver udgiftskategori,
-  så posterne summer præcis til resultatet (US-02).
-- **FR-021**: Systemet SKAL vise alle åbningsdage i en valgt periode med dato, ugedag, event og
-  resultat, markere tab tydeligt og vise periodens totaler (US-03).
+- **FR-020**: Systemet SKAL vise resultatet fordelt på hver indtægtskilde, hver udgiftskategori og
+  andelen af faste udgifter, så posterne summer præcis til dækningsbidrag og fuldt resultat (US-02).
+- **FR-021**: Systemet SKAL vise alle åbningsdage i en valgt periode med dato, ugedag, event,
+  dækningsbidrag og fuldt resultat, markere tab tydeligt, vise periodens totaler og kunne filtreres
+  på eventtype, arrangør og eventnavn (US-03).
 - **FR-022**: Systemet SKAL vise barsalg (indebar, udebar, samlet) pr. aften og pr. betalende gæst
   og pr. gæst i alt, både for én aften og aften for aften i en periode (US-11).
 
@@ -388,30 +442,39 @@ måned ud og åbner barens resultat for en aften med registrerede barudgifter.
 
 | Rolle | Kan se | Kan gøre |
 | --- | --- | --- |
-| Manager | Alt for alle aftener: indtægter, udgifter, gæstetal, night reports, resultat og historik | Brugere og roller · udgifter og kategorier · sammenligninger · mål · månedsudtræk |
-| Shift manager | Den aften, der registreres, og hvad der mangler | Indtægter, gæstetal og night report · rette før afslutning · afslutte aftenen |
+| Manager | Alt for alle aftener: indtægter, udgifter, faste udgifter, gæstetal, night reports, resultat og historik | Brugere og roller · udgifter, faste udgifter og kategorier · sammenligninger · mål · månedsudtræk |
+| Shift manager | Den aften, der registreres, og hvad der mangler | Indtægter, gæstetal, kasseopgørelse og night report · rette før afslutning · afslutte aftenen · oprette aftenens åbningsdag, hvis den mangler (antagelse) |
 | Booker | Night reports, gæstetal og indtægter for alle aftener samt artistudgifter | Oprette aftener · artistudgifter · søge og sammenligne · markere særlige forhold |
 
 ### Key Entities *(include if feature involves data)*
 
-- **Åbningsdag (aften)**: En dato, hvor klubben har åbent. Ugedag, aldersgrænse (torsdag 18+,
-  fredag og lørdag 21+), entrépris, særlige forhold og status (planlagt/afsluttet). Har ét event, én
-  arrangør, et lineup, indtægter, udgifter, gæstetal og én night report.
-- **Event**: Navn/koncept og genre for en aften.
+- **Åbningsdag (aften)**: En dato, hvor klubben har åbent. Ugedag, aldersgrænse (forslag ud fra
+  ugedagen, kan ændres), entrépris, særlige forhold og status (planlagt/afsluttet). Har ét eller
+  flere events, indtægter, kasseopgørelse, udgifter, gæstetal og én night report.
+- **Event**: Navn/koncept, genre og type (fx klubaften, early event, koncert), med arrangør og
+  lineup. Flere events på samme dato deler åbningsdagens tal.
 - **Arrangør (event crew)**: Ekstern gruppe, der står for aftener. Genbruges på tværs af aftener.
 - **DJ**: Kunstner (lokal eller international), der indgår i lineups på tværs af aftener.
-- **Indtægt**: Beløb pr. indtægtskilde (entré, indebar, udebar, garderobe) for én åbningsdag.
+- **Indtægt**: Beløb i kroner og øre pr. indtægtskilde (entré, indebar, udebar, garderobe) for én
+  åbningsdag, med status registreret, lukket (0 kr.) eller mangler (med begrundelse).
+- **Kasseopgørelse**: Indebarens kassedifference (kan være negativ), byttepenge ved start og
+  kontant i alt for én åbningsdag. Indgår ikke i resultatet.
 - **Udgift**: Beløb i en udgiftskategori for én åbningsdag, med hvem der registrerede den.
 - **Udgiftskategori**: DJ-honorar, fly, hotel, personale, øvrige og kategorier tilføjet af
   manageren. Kan skjules, men ikke slettes, når den er brugt.
+- **Fast udgift**: Beløb pr. måned og kategori (fx husleje), registreret af manageren. Fordeles
+  ligeligt på månedens åbningsdage.
 - **Gæstetal**: Antal pr. kategori (betalende, gæsteliste, bakkemønt, ledsagere) for én
   åbningsdag. Ingen oplysninger om enkelte gæster.
-- **Night report**: Stemning, problemer og skader samt event, arrangør og lineup for én åbningsdag.
+- **Night report**: Stemning, aftenens forløb, problemer og skader, noter til opfølgning samt
+  event, arrangør og lineup for én åbningsdag.
 - **Bruger**: Person med én rolle og status (aktiv/deaktiveret).
 - **Historikpost**: Hvem registrerede eller rettede hvilket tal hvornår, med gammel og ny værdi.
 - **Mål (Could)**: Mål for gæstetal og resultat pr. ugedag.
 
-**Beregnede tal:** resultat (indtægter minus udgifter), barsalg pr. gæst og omsætning pr. gæst
+**Beregnede tal:** dækningsbidrag (indtægter minus aftenens udgifter), andel af faste udgifter
+(månedens faste udgifter delt ligeligt på månedens åbningsdage), fuldt resultat (dækningsbidrag
+minus andel af faste udgifter), barsalg pr. gæst og omsætning pr. gæst
 (pr. betalende gæst og pr. gæst i alt), personaleudgift som andel af omsætning, gennemsnit pr.
 ugedag, arrangør, DJ og periode samt summer pr. periode.
 
@@ -457,20 +520,23 @@ skal bekræftes, før den pågældende del betragtes som færdig.
 - **Å-05 Registreringssted:** Shift manageren registrerer på en telefon, tablet eller computer
   med internetforbindelse.
 - **Å-06 Gæstekategorier:** Alle fire kategorier registreres hver for sig. Nøgletal vises både pr.
-  betalende gæst og pr. gæst i alt.
-- **Å-07 Resultatbegreb:** Kun udgifter, der registreres på aftenen, indgår. Faste udgifter (fx
-  husleje) holdes udenfor, så resultatet svarer til aftenens dækningsbidrag.
+  betalende gæst og pr. gæst i alt. Dagens night reports indeholder ingen gæstetal, så kilden til
+  tallet (fx dørens optælling) skal afklares med Natklubben.
+- **Å-07 Resultatbegreb:** Afklaret (se Clarifications): dækningsbidrag og fuldt resultat vises
+  side om side. Faste udgifter fordeles ligeligt på månedens åbningsdage. Hvilke udgifter der er
+  faste, bekræftes med Natklubben.
 - **Å-08 Udgifter over flere aftener:** Fordeles ligeligt på de berørte aftener.
-- **Å-09 Moms:** Alle beløb registreres i hele kroner inkl. moms. Ændres det, skal det gælde ens
-  for alle beløb.
+- **Å-09 Moms:** Alle beløb registreres i kroner og øre inkl. moms, som på kassens udskrift.
+  Ændres det, skal det gælde ens for alle beløb.
 - **Å-10 Indtægtskilder:** Kun entré, indebar, udebar og garderobe.
 - **Å-11 Entrépris:** Én entrépris pr. aften.
 - **Å-12 Bookerens adgang:** Bookeren ser indtægter, gæstetal, night reports og artistudgifter,
   men ikke personaleudgifter eller resultat.
 - **Å-13 Personoplysninger i night report:** Feltet om problemer og skader må ikke indeholde navne
   eller andre oplysninger, der identificerer personer. Det står ved feltet.
-- **Å-14 Ekstra events:** Én åbningsdag pr. dato med ét event. Early events og koncerter
-  registreres som en åbningsdag, hvis de har egne tal.
+- **Å-14 Ekstra events:** Én åbningsdag pr. dato. Et early event eller en koncert samme dato
+  registreres som et ekstra event på åbningsdagen og deler dens tal, sådan som night reports gør i
+  dag.
 - **Å-15 Stemning:** Fast skala 1–5 med en valgfri kommentar.
 - **Å-16 Historik:** Tidligere night reports og regnearkstal flyttes ikke ind i første version.
   Søgning og sammenligning bygger på aftener registreret i systemet.
@@ -478,6 +544,9 @@ skal bekræftes, før den pågældende del betragtes som færdig.
   valideres med Natklubben.
 - **Å-18 Eksisterende systemer:** Ingen automatisk hentning af data fra kasse, betalingsterminaler,
   bank eller regnskab i første version.
+- **Oprettelse af åbningsdag (clarify Q2, ikke besvaret):** Findes aftenen ikke, kan shift
+  manageren oprette den for driftsdatoen eller tidligere ved registreringen. Bookeren opretter
+  stadig kommende aftener med alle detaljer (US-19).
 
 **Afgrænsning – systemet skal ikke:** have ejerne som brugere · sælge billetter eller tage imod
 betaling · fungere som kasseapparat · lave markedsføring · håndtere bookingaftaler og kontrakter ·
