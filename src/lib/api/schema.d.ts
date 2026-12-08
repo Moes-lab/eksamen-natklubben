@@ -247,7 +247,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Nøgletal for en arrangør på tværs af aftener */
+        /**
+         * Nøgletal for en arrangør på tværs af aftener
+         * @description Bygger på arrangørens tidligere aftener, dvs. til og med driftsdatoen. Kommende aftener findes med søgningen.
+         */
         get: operations["getOrganizerStats"];
         put?: never;
         post?: never;
@@ -303,7 +306,10 @@ export interface paths {
             };
             cookie?: never;
         };
-        /** Nøgletal for en DJ på tværs af aftener */
+        /**
+         * Nøgletal for en DJ på tværs af aftener
+         * @description Bygger på DJ'ens tidligere aftener, dvs. til og med driftsdatoen. Kommende aftener findes med søgningen.
+         */
         get: operations["getDjStats"];
         put?: never;
         post?: never;
@@ -2022,6 +2028,7 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
         };
     };
     listDjs: {
@@ -2130,6 +2137,7 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
         };
     };
     getRevenues: {

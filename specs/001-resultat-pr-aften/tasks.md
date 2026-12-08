@@ -259,20 +259,20 @@ arrangører og DJs og sammenligner aftener (US-21, US-22, US-23, US-24).
 
 ### Tests for User Story 5
 
-- [ ] T106 [P] [US5] Integration test i tests/integration/search.test.ts: `searchOpeningDays` med organizerId, djId, eventType, q, weekday og excludeSpecial (nyeste først, med events, gæstetal og `nightReportExists`), tom liste, når intet findes, booker ser alle aftener, og shift manager kun sit scope; en aften med gemt night report findes på arrangør (US2-scenarie 9)
-- [ ] T107 [P] [US5] Integration test i tests/integration/stats-compare.test.ts: `getOrganizerStats` og `getDjStats` (antal aftener, gennemsnitligt antal betalende gæster med én decimal, gennemsnitlig omsætning fra entré og bar, `basedOnSingleNight` og listen over aftener), `compareNights` for lørdage og pr. arrangør med og uden excludeSpecial, forholdstal er null, når gæstetal mangler, og shift manager får 403
-- [ ] T108 [P] [US5] E2E-test i tests/e2e/us5-soegning.spec.ts: quickstart V7, herunder alle aftener med samme arrangør i én søgning (SC-011) og "Night report mangler"
+- [X] T106 [P] [US5] Integration test i tests/integration/search.test.ts: `searchOpeningDays` med organizerId, djId, eventType, q, weekday og excludeSpecial (nyeste først, med events, gæstetal og `nightReportExists`), tom liste, når intet findes, booker ser alle aftener, og shift manager kun sit scope; en aften med gemt night report findes på arrangør (US2-scenarie 9)
+- [X] T107 [P] [US5] Integration test i tests/integration/stats-compare.test.ts: `getOrganizerStats` og `getDjStats` (antal aftener, gennemsnitligt antal betalende gæster med én decimal, gennemsnitlig omsætning fra entré og bar, `basedOnSingleNight` og listen over aftener), `compareNights` for lørdage og pr. arrangør med og uden excludeSpecial, forholdstal er null, når gæstetal mangler, og shift manager får 403
+- [X] T108 [P] [US5] E2E-test i tests/e2e/us5-soegning.spec.ts: quickstart V7, herunder alle aftener med samme arrangør i én søgning (SC-011) og "Night report mangler"
 
 ### Implementation for User Story 5
 
-- [ ] T109 [US5] Udvid src/server/repositories/opening-day.repository.ts og src/server/services/opening-day.service.ts med filtrene organizerId, djId, eventType, q (eventnavn), weekday og excludeSpecial (data-model.md: events.organizer_id, events.type, events.name, event_djs.dj_id, opening_days.special_condition)
-- [ ] T110 [P] [US5] Opret src/server/services/stats.service.ts med nøgletal for arrangør og DJ, listen over deres aftener og `basedOnSingleNight` (FR-025)
-- [ ] T111 [P] [US5] Opret src/server/services/compare.service.ts med `compareNights` (ugedag og/eller arrangør, periode, excludeSpecial) med gæstetal, entré, barsalg og barsalg pr. gæst via calc/ratios.ts (FR-026, FR-028)
-- [ ] T112 [US5] Tilføj alle søgeparametre fra kontrakten i src/app/api/[[...route]]/_controllers/opening-days.ts, `getOrganizerStats` og `getDjStats` i src/app/api/[[...route]]/_controllers/directory.ts, og opret src/app/api/[[...route]]/_controllers/reports.ts med `compareNights`
-- [ ] T113 [P] [US5] Opret src/app/(app)/aftener/page.tsx: søg på dato eller periode, arrangør, DJ, eventnavn og eventtype; resultatet står nyeste først med dato, ugedag, events, gæstetal og markering af særlige forhold, og "Ingen aftener fundet", når listen er tom
-- [ ] T114 [P] [US5] Opret src/components/day/night-overview.tsx og vis det i src/app/(app)/aftener/[dato]/page.tsx: lineup, arrangør, stemning, problemer, gæstetal og indtægter fra entré og bar samlet, og "Night report mangler", når den ikke findes (FR-024)
-- [ ] T115 [P] [US5] Opret src/app/(app)/arrangorer/page.tsx, src/app/(app)/arrangorer/[id]/page.tsx, src/app/(app)/djs/page.tsx og src/app/(app)/djs/[id]/page.tsx med lister og nøgletal, teksten "bygger på én aften" og links til aftenerne
-- [ ] T116 [P] [US5] Opret src/app/(app)/sammenlign/page.tsx: aftener på samme ugedag i en periode eller pr. arrangør side om side med "udelad særlige forhold"
+- [X] T109 [US5] Udvid src/server/repositories/opening-day.repository.ts og src/server/services/opening-day.service.ts med filtrene organizerId, djId, eventType, q (eventnavn), weekday og excludeSpecial (data-model.md: events.organizer_id, events.type, events.name, event_djs.dj_id, opening_days.special_condition)
+- [X] T110 [P] [US5] Opret src/server/services/stats.service.ts med nøgletal for arrangør og DJ, listen over deres aftener og `basedOnSingleNight` (FR-025)
+- [X] T111 [P] [US5] Opret src/server/services/compare.service.ts med `compareNights` (ugedag og/eller arrangør, periode, excludeSpecial) med gæstetal, entré, barsalg og barsalg pr. gæst via calc/ratios.ts (FR-026, FR-028)
+- [X] T112 [US5] Tilføj alle søgeparametre fra kontrakten i src/app/api/[[...route]]/_controllers/opening-days.ts, `getOrganizerStats` og `getDjStats` i src/app/api/[[...route]]/_controllers/directory.ts, og opret src/app/api/[[...route]]/_controllers/reports.ts med `compareNights`
+- [X] T113 [P] [US5] Opret src/app/(app)/aftener/page.tsx: søg på dato eller periode, arrangør, DJ, eventnavn og eventtype; resultatet står nyeste først med dato, ugedag, events, gæstetal og markering af særlige forhold, og "Ingen aftener fundet", når listen er tom
+- [X] T114 [P] [US5] Opret src/components/day/night-overview.tsx og vis det i src/app/(app)/aftener/[dato]/page.tsx: lineup, arrangør, stemning, problemer, gæstetal og indtægter fra entré og bar samlet, og "Night report mangler", når den ikke findes (FR-024)
+- [X] T115 [P] [US5] Opret src/app/(app)/arrangorer/page.tsx, src/app/(app)/arrangorer/[id]/page.tsx, src/app/(app)/djs/page.tsx og src/app/(app)/djs/[id]/page.tsx med lister og nøgletal, teksten "bygger på én aften" og links til aftenerne
+- [X] T116 [P] [US5] Opret src/app/(app)/sammenlign/page.tsx: aftener på samme ugedag i en periode eller pr. arrangør side om side med "udelad særlige forhold"
 
 **Checkpoint**: quickstart V7 består, og T106–T108 er grønne. Alle P1-stories er færdige.
 

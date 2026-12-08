@@ -24,6 +24,7 @@ function navFor(role: Role): NavItem[] {
         { href: "/aftener", label: "Aftener" },
         { href: "/arrangorer", label: "Arrangører" },
         { href: "/djs", label: "DJs" },
+        { href: "/sammenlign", label: "Sammenlign" },
         { href: "/faste-udgifter", label: "Faste udgifter" },
         { href: "/indstillinger", label: "Indstillinger" },
       ];
@@ -32,6 +33,7 @@ function navFor(role: Role): NavItem[] {
         { href: "/aftener", label: "Aftener" },
         { href: "/arrangorer", label: "Arrangører" },
         { href: "/djs", label: "DJs" },
+        { href: "/sammenlign", label: "Sammenlign" },
       ];
     case "shift_manager":
       return [

@@ -141,7 +141,13 @@ export type OpeningDayInput = {
   date: string;
   ageLimit?: number;
   entrancePriceOre?: number | null;
-  events?: { name: string; type?: "club_night" | "early_event" | "concert" | "other" }[];
+  specialCondition?: "school_holiday" | "public_holiday" | "private_event" | "other" | null;
+  events?: {
+    name: string;
+    type?: "club_night" | "early_event" | "concert" | "other";
+    organizerId?: number | null;
+    djIds?: number[];
+  }[];
 };
 
 /** Creates an opening day (or accepts that it already exists from an earlier run). */
@@ -171,6 +177,20 @@ export async function ensureDj(
   const dj = ((await found.json()) as { id: number; name: string }[]).find((d) => d.name === name);
   if (!dj) throw new Error(`DJ ${name} exists but was not found`);
   return dj.id;
+}
+
+/** An organizer by name: created, or found if it is left over from an earlier run. Returns the id. */
+export async function ensureOrganizer(api: APIRequestContext, name: string): Promise<number> {
+  const created = await api.post("/api/v1/organizers", { data: { name } });
+  if (created.status() !== 409) {
+    await expectOk(created, `Creating organizer ${name}`);
+    return ((await created.json()) as { id: number }).id;
+  }
+  const found = await api.get("/api/v1/organizers", { params: { q: name } });
+  await expectOk(found, `Finding organizer ${name}`);
+  const organizer = ((await found.json()) as { id: number; name: string }[]).find((o) => o.name === name);
+  if (!organizer) throw new Error(`Organizer ${name} exists but was not found`);
+  return organizer.id;
 }
 
 /** The id of an expense category by name (manager: sees all groups). */

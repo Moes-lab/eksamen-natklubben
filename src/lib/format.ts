@@ -33,6 +33,12 @@ export const SPECIAL_CONDITION_LABELS = {
   other: "Særligt forhold",
 } as const;
 
+/** data-model.md, djs.origin */
+export const DJ_ORIGIN_LABELS = {
+  local: "Lokal",
+  international: "International",
+} as const;
+
 /** 2026-12-05 → 05.12.2026 */
 export function formatDate(iso: string): string {
   const [y, m, d] = iso.split("-");
@@ -50,6 +56,11 @@ export function weekdayName(weekday: number): string {
   return WEEKDAYS[weekday - 1] ?? "";
 }
 
+/** "lørdag" → "Lørdag", for a word that starts a line or a heading. */
+export function capitalize(text: string): string {
+  return text.charAt(0).toLocaleUpperCase("da-DK") + text.slice(1);
+}
+
 /** 2026-01 → "januar 2026" */
 export function formatMonth(yearMonth: string): string {
   const [y, m] = yearMonth.split("-");
@@ -61,6 +72,13 @@ const countFormat = new Intl.NumberFormat("da-DK");
 /** 1234 → "1.234" */
 export function formatCount(n: number): string {
   return countFormat.format(n);
+}
+
+const oneDecimalFormat = new Intl.NumberFormat("da-DK", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/** Averages of guest counts: 525.5 → "525,5" (data-model.md, Beregnede værdier) */
+export function formatOneDecimal(n: number): string {
+  return oneDecimalFormat.format(n);
 }
 
 const axisFormat = new Intl.NumberFormat("da-DK", { notation: "compact", maximumFractionDigits: 1 });

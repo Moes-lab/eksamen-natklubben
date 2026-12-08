@@ -64,3 +64,23 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
     </Alert>
   );
 }
+
+/** A report that failed: a period the API refuses (422, e.g. too long) lists the reasons. */
+export function ReportError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  if (error instanceof ApiError && error.status === 422) {
+    const messages = error.errors.length > 0 ? error.errors.map((e) => e.message) : [error.title];
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Perioden kan ikke vises</AlertTitle>
+        <AlertDescription>
+          <ul className="list-disc pl-5">
+            {[...new Set(messages)].map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  return <ErrorState error={error} onRetry={onRetry} />;
+}

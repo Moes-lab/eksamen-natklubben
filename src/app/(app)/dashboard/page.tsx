@@ -1,19 +1,18 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { usePathname, useSearchParams } from "next/navigation";
-import { Suspense, useCallback, useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { KpiCards } from "@/components/charts/kpi-cards";
 import { ResultLine } from "@/components/charts/result-line";
 import { RevenueExpenseBar } from "@/components/charts/revenue-expense-bar";
 import { DayTable } from "@/components/day-table";
+import { useUrlParams } from "@/components/filters";
 import { NativeSelect } from "@/components/forms/native-select";
-import { EmptyList, ErrorState, Forbidden, Loading } from "@/components/states";
-import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { EmptyList, Forbidden, Loading, ReportError } from "@/components/states";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ApiError, api, unwrap } from "@/lib/api/client";
+import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { useCurrentUser } from "@/lib/api/use-current-user";
 import { driftsdato } from "@/lib/driftsdato";
@@ -85,24 +84,10 @@ export default function DashboardPage() {
 }
 
 function Dashboard() {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  // The same URL filters as the search and the comparison: a change shows at once, and two
+  // quick changes in a row both count.
+  const [searchParams, setParams] = useUrlParams();
   const filters = readFilters(searchParams);
-
-  // The native history API changes the URL without a server round trip, and
-  // useSearchParams follows it (Next.js, Linking and Navigating → Native History API).
-  const setParams = useCallback(
-    (changes: Changes) => {
-      const next = new URLSearchParams(searchParams.toString());
-      for (const [key, value] of Object.entries(changes)) {
-        if (value === null || value === undefined || value === "") next.delete(key);
-        else next.set(key, value);
-      }
-      const query = next.toString();
-      window.history.replaceState(null, "", query ? `${pathname}?${query}` : pathname);
-    },
-    [pathname, searchParams],
-  );
 
   const report = useQuery({
     queryKey: ["period-report", filters],
@@ -190,26 +175,6 @@ function Dashboard() {
       )}
     </div>
   );
-}
-
-/** A period the server refuses (e.g. more than 366 days) shows its message; else the usual. */
-function ReportError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
-  if (error instanceof ApiError && error.status === 422) {
-    const messages = error.errors.length > 0 ? error.errors.map((e) => e.message) : [error.title];
-    return (
-      <Alert variant="destructive">
-        <AlertTitle>Perioden kan ikke vises</AlertTitle>
-        <AlertDescription>
-          <ul className="list-disc pl-5">
-            {[...new Set(messages)].map((message) => (
-              <li key={message}>{message}</li>
-            ))}
-          </ul>
-        </AlertDescription>
-      </Alert>
-    );
-  }
-  return <ErrorState error={error} onRetry={onRetry} />;
 }
 
 // ---- Filters: one row above everything they scope
