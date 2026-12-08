@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, eq, sql } from "drizzle-orm";
+import { and, asc, count, eq, sql } from "drizzle-orm";
 import { users, type NewUserRow, type UserRow } from "@/server/db/schema";
 import type { Role } from "@/server/db/schema/enums";
 import { exec, type Tx } from "./tx";
@@ -35,6 +35,11 @@ export const userRepository = {
   async findById(id: number, tx?: Tx): Promise<User | undefined> {
     const [row] = await exec(tx).select().from(users).where(eq(users.id, id)).limit(1);
     return row;
+  },
+
+  /** All users, also inactive ones, ordered by username. */
+  async list(tx?: Tx): Promise<User[]> {
+    return exec(tx).select().from(users).orderBy(asc(users.username));
   },
 
   async create(user: NewUser, tx?: Tx): Promise<User> {
