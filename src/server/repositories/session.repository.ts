@@ -1,5 +1,5 @@
 import "server-only";
-import { eq } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { sessions, users, type SessionRow } from "@/server/db/schema";
 import { exec, type Tx } from "./tx";
 import type { User } from "./user.repository";
@@ -36,5 +36,12 @@ export const sessionRepository = {
 
   async deleteAllForUser(userId: number, tx?: Tx): Promise<void> {
     await exec(tx).delete(sessions).where(eq(sessions.userId, userId));
+  },
+
+  /** Deletes all the user's sessions except one (the session that changed the password). */
+  async deleteOthersForUser(userId: number, keepId: string, tx?: Tx): Promise<void> {
+    await exec(tx)
+      .delete(sessions)
+      .where(and(eq(sessions.userId, userId), ne(sessions.id, keepId)));
   },
 };

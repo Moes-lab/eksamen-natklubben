@@ -7,6 +7,7 @@ import { directoryRouter } from "./_controllers/directory";
 import { eventsRouter } from "./_controllers/events";
 import { openingDaysRouter } from "./_controllers/opening-days";
 import { registrationRouter } from "./_controllers/registration";
+import { usersRouter } from "./_controllers/users";
 import { requireAuth } from "./_middleware/define-route";
 import { notFound, onError } from "./_middleware/problem";
 import { createRouter } from "./_middleware/router";
@@ -37,6 +38,7 @@ v1.route("/", openingDaysRouter);
 v1.route("/", eventsRouter);
 v1.route("/", directoryRouter);
 v1.route("/", registrationRouter);
+v1.route("/", usersRouter);
 
 // ---- Documentation, behind login (constitution IV)
 export function getOpenApiDocument() {

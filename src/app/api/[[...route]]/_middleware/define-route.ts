@@ -14,12 +14,28 @@ export const requireAuth = createMiddleware<AppEnv>(async (c, next) => {
   await next();
 });
 
-/** 403 if the user's role is not one of `roles`. */
-export const requireRole = (roles: readonly Role[]) =>
+/** Operations a user may call while mustChangePassword is set (T071). */
+export const ALLOWED_WHILE_MUST_CHANGE_PASSWORD: readonly string[] = [
+  "changePassword",
+  "getCurrentUser",
+  "logout",
+];
+
+/**
+ * 403 if the user's role is not one of `roles`, and 403 for every operation except
+ * `ALLOWED_WHILE_MUST_CHANGE_PASSWORD` while the user must change password.
+ */
+export const requireRole = (roles: readonly Role[], operationId?: string) =>
   createMiddleware<AppEnv>(async (c, next) => {
     const user = c.get("user");
     if (!user) throw new UnauthenticatedError();
     if (!roles.includes(user.role)) throw new ForbiddenError();
+    if (
+      user.mustChangePassword &&
+      !(operationId && ALLOWED_WHILE_MUST_CHANGE_PASSWORD.includes(operationId))
+    ) {
+      throw new ForbiddenError("Du skal skifte adgangskode, før du kan fortsætte.");
+    }
     await next();
   });
 
@@ -44,6 +60,6 @@ export function defineRoute<const R extends Omit<RouteConfig, "middleware" | "se
   return createRoute({
     ...route,
     "x-roles": [...access.roles],
-    middleware: [requireAuth, requireRole(access.roles)] as const,
+    middleware: [requireAuth, requireRole(access.roles, route.operationId)] as const,
   });
 }
