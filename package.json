@@ -14,7 +14,7 @@
     "test:contract": "vitest run tests/contract",
     "test:e2e": "playwright test --pass-with-no-tests",
     "perf": "tsx scripts/perf.ts",
-    "db:generate": "drizzle-kit generate",
+    "db:generate": "NODE_OPTIONS=--conditions=react-server drizzle-kit generate",
     "gen:api-types": "tsx scripts/gen-api-types.ts"
   },
   "dependencies": {

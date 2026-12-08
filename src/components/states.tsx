@@ -1,0 +1,66 @@
+import { Loader2Icon } from "lucide-react";
+import type { ReactNode } from "react";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { ApiError } from "@/lib/api/client";
+
+export const DB_UNAVAILABLE_MESSAGE = "Databasen svarer ikke lige nu. Prøv igen om lidt.";
+
+export function Loading({ label = "Indlæser…" }: { label?: string }) {
+  return (
+    <div role="status" className="flex items-center gap-2 p-6 text-muted-foreground">
+      <Loader2Icon className="size-4 animate-spin" aria-hidden />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+export function EmptyList({ children = "Ingen resultater." }: { children?: ReactNode }) {
+  return <p className="p-6 text-center text-muted-foreground">{children}</p>;
+}
+
+export function Forbidden() {
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>Ingen adgang</AlertTitle>
+      <AlertDescription>Din rolle har ikke adgang til denne side.</AlertDescription>
+    </Alert>
+  );
+}
+
+export function Unavailable({ onRetry }: { onRetry?: () => void }) {
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>{DB_UNAVAILABLE_MESSAGE}</AlertTitle>
+      {onRetry ? (
+        <AlertDescription>
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            Prøv igen
+          </Button>
+        </AlertDescription>
+      ) : null}
+    </Alert>
+  );
+}
+
+/** Picks the right message for a failed request: 403, 503 or the server's own title. */
+export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
+  if (error instanceof ApiError) {
+    if (error.status === 403) return <Forbidden />;
+    if (error.status === 503) return <Unavailable onRetry={onRetry} />;
+  }
+  const title =
+    error instanceof ApiError ? error.title : "Kunne ikke hente data. Tjek forbindelsen og prøv igen.";
+  return (
+    <Alert variant="destructive">
+      <AlertTitle>{title}</AlertTitle>
+      {onRetry ? (
+        <AlertDescription>
+          <Button variant="outline" size="sm" onClick={onRetry}>
+            Prøv igen
+          </Button>
+        </AlertDescription>
+      ) : null}
+    </Alert>
+  );
+}
