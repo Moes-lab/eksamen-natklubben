@@ -20,9 +20,13 @@ async function expectOk(response: APIResponse, what: string): Promise<void> {
   }
 }
 
-/** A new API context with its own cookie jar. Dispose it when done. */
+/**
+ * A new API context with its own cookie jar. Dispose it when done. It sends an Origin header
+ * like a browser does: the CSRF check treats a request without a body (e.g. DELETE) as a form
+ * post and refuses it without a matching Origin.
+ */
 export function newApi(): Promise<APIRequestContext> {
-  return request.newContext({ baseURL });
+  return request.newContext({ baseURL, extraHTTPHeaders: { Origin: new URL(baseURL).origin } });
 }
 
 /** Logs in; the session cookie is kept in the returned context. */

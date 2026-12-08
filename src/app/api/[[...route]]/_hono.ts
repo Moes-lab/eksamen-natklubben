@@ -7,8 +7,10 @@ import { directoryRouter } from "./_controllers/directory";
 import { eventsRouter } from "./_controllers/events";
 import { expenseCategoriesRouter } from "./_controllers/expense-categories";
 import { expensesRouter } from "./_controllers/expenses";
+import { fixedCostsRouter } from "./_controllers/fixed-costs";
 import { openingDaysRouter } from "./_controllers/opening-days";
 import { registrationRouter } from "./_controllers/registration";
+import { resultsRouter } from "./_controllers/results";
 import { usersRouter } from "./_controllers/users";
 import { requireAuth } from "./_middleware/define-route";
 import { notFound, onError } from "./_middleware/problem";
@@ -42,6 +44,8 @@ v1.route("/", directoryRouter);
 v1.route("/", registrationRouter);
 v1.route("/", expensesRouter);
 v1.route("/", expenseCategoriesRouter);
+v1.route("/", fixedCostsRouter);
+v1.route("/", resultsRouter);
 v1.route("/", usersRouter);
 
 // ---- Documentation, behind login (constitution IV)

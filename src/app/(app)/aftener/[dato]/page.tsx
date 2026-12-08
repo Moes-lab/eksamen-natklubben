@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { ResultPanel } from "@/components/day/result-panel";
 import { Money } from "@/components/money";
 import { MissingValue } from "@/components/missing-value";
 import { ErrorState, Loading } from "@/components/states";
@@ -133,6 +134,9 @@ export default function OpeningDayPage() {
           </dl>
         </CardContent>
       </Card>
+
+      {/* The result with the fixed-cost share is for the manager only (contracts/README.md). */}
+      {user?.role === "manager" ? <ResultPanel date={d.date} /> : null}
     </div>
   );
 }
