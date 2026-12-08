@@ -11,7 +11,7 @@ import { sessionRepository } from "@/server/repositories/session.repository";
 import { runInTransaction } from "@/server/repositories/tx";
 import { userRepository, type Role, type User } from "@/server/repositories/user.repository";
 import { auditService } from "./audit.service";
-import { LockedError, UnauthenticatedError } from "./errors";
+import { LockedError, UnauthenticatedError, ValidationError } from "./errors";
 
 // Login with own sessions in the database (research R-07).
 
@@ -71,6 +71,48 @@ export const authService = {
 
   async logout(token: string): Promise<void> {
     await sessionRepository.delete(hashSessionToken(token));
+  },
+
+  /**
+   * Changes the user's own password (US-05, NF-01). Other sessions are logged out and the
+   * requirement to change password is cleared. The password never reaches the history.
+   */
+  async changePassword(
+    user: User,
+    token: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    if (newPassword.length < PASSWORD_MIN_LENGTH || newPassword.length > PASSWORD_MAX_LENGTH) {
+      throw new ValidationError([
+        {
+          path: "newPassword",
+          message: `Adgangskoden skal være ${PASSWORD_MIN_LENGTH}-${PASSWORD_MAX_LENGTH} tegn.`,
+        },
+      ]);
+    }
+    if (!(await verifyPassword(user.passwordHash, currentPassword))) {
+      throw new ValidationError([
+        { path: "currentPassword", message: "Den nuværende adgangskode er forkert." },
+      ]);
+    }
+    if (newPassword === currentPassword) {
+      throw new ValidationError([
+        { path: "newPassword", message: "Den nye adgangskode skal være en anden end den nuværende." },
+      ]);
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    await runInTransaction(async (tx) => {
+      await userRepository.update(user.id, { passwordHash, mustChangePassword: false }, tx);
+      await sessionRepository.deleteOthersForUser(user.id, hashSessionToken(token), tx);
+      await auditService.update(
+        { userId: user.id, entityType: "user", entityId: user.id },
+        { mustChangePassword: user.mustChangePassword },
+        { mustChangePassword: false },
+        tx,
+      );
+    });
   },
 
   /**
