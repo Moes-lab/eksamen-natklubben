@@ -1,0 +1,17 @@
+_resources/
+specs/
+.specify/
+.claude/
+.agents/
+.git
+.github/
+node_modules
+.next
+.env
+.env.*
+!.env.example
+backups/
+test-results/
+playwright-report/
+tests/
+*.md

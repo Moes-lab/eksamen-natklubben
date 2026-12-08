@@ -1,0 +1,82 @@
+# CI for every pull request (research R-15, constitution V).
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Lint, typecheck og test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run test:contract
+      - name: Gem testresultater
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+
+  e2e:
+    name: E2E mod compose-stakken
+    runs-on: ubuntu-latest
+    env:
+      APP_PORT: "3000"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Skriv .env med testværdier (ingen rigtige hemmeligheder)
+        run: |
+          cat > .env <<'ENV'
+          POSTGRES_USER=natklub
+          POSTGRES_PASSWORD=citestpassword123
+          POSTGRES_DB=natklub
+          DATABASE_URL=postgres://natklub:citestpassword123@db:5432/natklub
+          COOKIE_SECURE=false
+          INITIAL_MANAGER_USERNAME=manager
+          INITIAL_MANAGER_PASSWORD=ci-test-password-123
+          TZ=Europe/Copenhagen
+          APP_PORT=3000
+          ENV
+      - run: docker compose up -d --build --wait
+      - run: npm run test:e2e
+        env:
+          E2E_BASE_URL: http://localhost:${{ env.APP_PORT }}
+      - name: Vis logs ved fejl
+        if: failure()
+        run: docker compose logs
+      - name: Stop stakken
+        if: always()
+        run: docker compose down -v
+      - name: Gem testresultater
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
