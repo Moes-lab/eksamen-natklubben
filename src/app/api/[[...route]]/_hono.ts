@@ -5,6 +5,8 @@ import { secureHeaders } from "hono/secure-headers";
 import { authRouter } from "./_controllers/auth";
 import { directoryRouter } from "./_controllers/directory";
 import { eventsRouter } from "./_controllers/events";
+import { expenseCategoriesRouter } from "./_controllers/expense-categories";
+import { expensesRouter } from "./_controllers/expenses";
 import { openingDaysRouter } from "./_controllers/opening-days";
 import { registrationRouter } from "./_controllers/registration";
 import { usersRouter } from "./_controllers/users";
@@ -38,6 +40,8 @@ v1.route("/", openingDaysRouter);
 v1.route("/", eventsRouter);
 v1.route("/", directoryRouter);
 v1.route("/", registrationRouter);
+v1.route("/", expensesRouter);
+v1.route("/", expenseCategoriesRouter);
 v1.route("/", usersRouter);
 
 // ---- Documentation, behind login (constitution IV)

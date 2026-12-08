@@ -151,6 +151,43 @@ export async function createOpeningDay(
   }
 }
 
+/** A DJ by name: created, or found if it is left over from an earlier run. Returns the id. */
+export async function ensureDj(
+  api: APIRequestContext,
+  name: string,
+  origin: "local" | "international" | null = null,
+): Promise<number> {
+  const created = await api.post("/api/v1/djs", { data: { name, origin } });
+  if (created.status() !== 409) {
+    await expectOk(created, `Creating DJ ${name}`);
+    return ((await created.json()) as { id: number }).id;
+  }
+  const found = await api.get("/api/v1/djs", { params: { q: name } });
+  await expectOk(found, `Finding DJ ${name}`);
+  const dj = ((await found.json()) as { id: number; name: string }[]).find((d) => d.name === name);
+  if (!dj) throw new Error(`DJ ${name} exists but was not found`);
+  return dj.id;
+}
+
+/** The id of an expense category by name (manager: sees all groups). */
+export async function expenseCategoryId(api: APIRequestContext, name: string): Promise<number> {
+  const response = await api.get("/api/v1/expense-categories");
+  await expectOk(response, "Listing expense categories");
+  const category = ((await response.json()) as { id: number; name: string }[]).find((c) => c.name === name);
+  if (!category) throw new Error(`Unknown expense category ${name}`);
+  return category.id;
+}
+
+/** Deletes all expenses on a date (manager), so a rerun of a spec starts from scratch. */
+export async function deleteExpensesOn(api: APIRequestContext, date: string): Promise<void> {
+  const response = await api.get(`/api/v1/opening-days/${date}/expenses`);
+  await expectOk(response, `Listing expenses on ${date}`);
+  const { items } = (await response.json()) as { items: { id: number }[] };
+  for (const item of items) {
+    await expectOk(await api.delete(`/api/v1/expenses/${item.id}`), `Deleting expense ${item.id}`);
+  }
+}
+
 /** Reads an opening day, e.g. to check its status after a step in the browser. */
 export async function getOpeningDay(api: APIRequestContext, date: string) {
   const response = await api.get(`/api/v1/opening-days/${date}`);
