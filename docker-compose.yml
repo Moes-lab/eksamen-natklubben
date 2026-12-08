@@ -1,0 +1,42 @@
+# Two services (research R-16). Secrets come from .env; ${VAR:?} stops compose if one is missing.
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?}
+      COOKIE_SECURE: ${COOKIE_SECURE:?}
+      INITIAL_MANAGER_USERNAME: ${INITIAL_MANAGER_USERNAME:?}
+      INITIAL_MANAGER_PASSWORD: ${INITIAL_MANAGER_PASSWORD:?}
+      TZ: ${TZ:?}
+    ports:
+      - "${APP_PORT:?}:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/login"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:?}
+      TZ: ${TZ:?}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    # No published port: only the app can reach the database.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
