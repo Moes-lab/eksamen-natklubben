@@ -65,7 +65,7 @@ constitution og gruppens valg. Der er ingen `NEEDS CLARIFICATION` tilbage i Tech
 ## R-05 ORM og migrationer: Drizzle ORM + drizzle-kit
 
 - **Beslutning:** Drizzle ORM med driveren `postgres` (postgres.js). Skemaet ligger i
-  `src/server/db/schema.ts`. Migrationer genereres med `drizzle-kit generate` som SQL-filer i
+  `src/server/db/schema/` med én fil pr. område og en `index.ts`. Migrationer genereres med `drizzle-kit generate` som SQL-filer i
   `drizzle/` og committes. De køres automatisk ved opstart i `src/instrumentation.ts` (`register()`,
   kun i Node.js-runtime) med `drizzle-orm/postgres-js/migrator`. Fejler en migration, starter appen
   ikke.
@@ -252,7 +252,8 @@ constitution og gruppens valg. Der er ingen `NEEDS CLARIFICATION` tilbage i Tech
   - **Ydelsestjek:** 156 aftener oprettes via API'et, og `GET /opening-days/{date}/result` og
     `GET /reports/period` måles (SC-003).
   - Hvert acceptkriterie for P1 får mindst én automatiseret test (constitution V).
-  - GitHub Actions kører lint, typecheck, test og docker build ved hver pull request.
+  - GitHub Actions kører lint, typecheck, test, kontrakttest og Playwright E2E mod compose-stakken
+    ved hver pull request, og branch protection på `main` kræver, at alle jobs er grønne.
 - **Begrundelse:** Constitution V og SC-005–SC-010. En rigtig PostgreSQL fanger fejl i constraints
   og migrationer.
 - **Alternativer:** Jest (mere besvær med ESM og TypeScript). En mock-database (fanger ikke fejl i

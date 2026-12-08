@@ -132,18 +132,18 @@ grænsen ud mod månedsregnskabet.
 | **V. Klar til produktion** | `docker compose up --build` på en ren maskine. Volumet `pgdata`. Backup og gendannelse afprøves (quickstart V13). Hvert P1-acceptkriterie får mindst én automatiseret test, og CI kører alle test før merge. `503` med dansk tekst og ingen stacktrace. Testresultater gemmes i `test-results/`. | ✅ | ✅ |
 | **VI. Enkelhed og brugervenlighed** | Én app og to containere. Ingen cache, kø eller høj tilgængelighed. Hver ny teknologi er begrundet i research.md. Registreringen er mobile-first. Ydelsestest med 156 aftener. Dansk brugerflade med begreberne fra systemkravet. | ✅ | ✅ |
 | **Tekniske rammer og afgrænsning** | Databasevalget er begrundet ud fra data og brug (R-04). Kun appens port er åben. En aften registreres på sin startdato (driftsdato). Integrationsgrænsen er beskrevet ovenfor. Testdata er anonyme (fx Crew A og DJ Alfa). | ✅ | ✅ |
-| **Arbejdsgang og kvalitetsporte** | Constitution Check før og efter design (denne tabel). Feature-branch og pull request med test i CI. Prompts gemmes løbende til rapporten. BPMN uden Lean-farver. | ⚠️ | ⚠️ |
+| **Arbejdsgang og kvalitetsporte** | Constitution Check før og efter design (denne tabel). Feature-branch og pull request med test i CI. Prompts gemmes løbende til rapporten. BPMN uden Lean-farver. | ⚠️ | ✅ |
 
 - ⚠️ **I:** Å-punkterne står som skrevne antagelser i stedet for `[NEEDS CLARIFICATION]`-markører.
   Afvigelsen er begrundet under Complexity Tracking. Forslag: en PATCH af constitution, så en skreven
   antagelse med Å-nummer er nok.
-- ⚠️ **Arbejdsgang:** Git står stadig på `main`. Branchen `001-resultat-pr-aften` skal oprettes, før
-  `/speckit-implement` køres.
+- ✅ **Arbejdsgang:** Før design stod git på `main`. Branchen `001-resultat-pr-aften` er nu oprettet,
+  og arbejdet sker på den.
 - **VI, bemærkning:** Night reports skrives i dag på engelsk, men brugerfladen er dansk (R-18).
   Fritekstfelter accepterer alle sprog.
 
-**Gate-resultat:** Bestået før og efter design. Der er én begrundet afvigelse og én handling, der
-skal ske før implementeringen.
+**Gate-resultat:** Bestået før og efter design. Der er én begrundet afvigelse (princip I, se
+Complexity Tracking).
 
 ## Project Structure
 
@@ -161,7 +161,7 @@ specs/001-resultat-pr-aften/
 │   └── README.md        # rolle- og adgangsmatrix
 ├── checklists/
 │   └── requirements.md  # kvalitetstjek af spec'en
-└── tasks.md             # fase 2: laves af /speckit-tasks (findes ikke endnu)
+└── tasks.md             # fase 2: opgaveliste fra /speckit-tasks (154 opgaver)
 ```
 
 ### Source Code (repository root)
@@ -170,8 +170,8 @@ specs/001-resultat-pr-aften/
 .
 ├── .dockerignore                # _resources/, specs/, .specify/, .claude/, .agents/, .git, .env, backups/
 ├── .env.example                 # alle variabler uden rigtige værdier
-├── .gitignore                   # suppleres med .next/, backups/ og test-results/
-├── .github/workflows/ci.yml     # lint, typecheck, test, kontrakttest og docker build
+├── .gitignore                   # suppleres med .next/, backups/, test-results/, playwright-report/ og *.jar
+├── .github/workflows/ci.yml     # jobs: test (lint, typecheck, test, kontrakttest) og e2e (compose + Playwright)
 ├── Dockerfile                   # multi-stage: deps → build → runner (node:24-alpine, ikke-root)
 ├── docker-compose.yml           # app + db, volume pgdata, kun appens port udadtil
 ├── README.md                    # kort om start, test og backup (henviser til quickstart)
@@ -183,7 +183,9 @@ specs/001-resultat-pr-aften/
 ├── playwright.config.ts
 ├── vitest.config.ts             # alias: server-only → tomt modul
 ├── docs/
-│   └── security-review.md       # OWASP Top 10-gennemgang (før drift)
+│   ├── security-review.md       # OWASP Top 10-gennemgang (før drift)
+│   ├── testresultater.md        # quickstart V1–V13, ydelse og gendannelse (SC-009)
+│   └── brugertest.md            # én testperson pr. rolle (SC-002, SC-004)
 ├── scripts/
 │   ├── backup.sh, backup.ps1
 │   ├── restore.sh, restore.ps1
@@ -221,21 +223,26 @@ specs/001-resultat-pr-aften/
 │   │   ├── services/            # FORRETNINGSLOGIK: regler, scope, transaktioner og historik
 │   │   │   └── calc/            # rene beregningsfunktioner: omsætning, fordeling, nøgletal
 │   │   ├── repositories/        # DATA: det eneste sted med Drizzle
-│   │   ├── db/                  # schema.ts, client.ts, migrate.ts og seed.ts (kategorier)
+│   │   ├── db/                  # schema/ (én fil pr. område + index.ts), client.ts, migrate.ts og seed.ts
 │   │   └── auth/                # Argon2id, tokens og hash af tokens
 │   ├── lib/                     # delt kode uden server-afhængigheder
 │   │   ├── api/                 # openapi-fetch-klient og genererede typer
 │   │   ├── money.ts             # kroner ↔ øre og da-DK-format
+│   │   ├── opening-day.ts       # forslag til aldersgrænse ud fra ugedagen
+│   │   ├── guest-categories.ts  # definitioner af gæstekategorierne (Å-06)
 │   │   └── driftsdato.ts        # dato i Europe/Copenhagen minus 8 timer
 │   └── components/
 │       ├── ui/                  # shadcn/ui
 │       ├── charts/              # dashboardets grafer (Recharts)
-│       └── forms/               # beløbsfelt, gæstetal og indtægtsstatus
+│       ├── day/                 # paneler på aftensiden: resultat, night report og særlige forhold
+│       ├── registration/        # sektioner på registreringssiden: gæster, kasse, night report og hvad mangler
+│       └── forms/               # beløbsfelt og formular til åbningsdag
 └── tests/
     ├── unit/                    # beregninger, fordeling, beløbsparser og driftsdato
     ├── integration/             # API via app.request() og Testcontainers, adgangsmatrix og historik
     ├── contract/                # genereret OpenAPI ↔ contracts/openapi.yaml
-    └── e2e/                     # Playwright: P1-forløbene (quickstart V1–V7)
+    ├── support/                 # Testcontainers-opsætning, API-hjælper og fixtures
+    └── e2e/                     # Playwright: quickstart-forløb pr. story; e2e/support/api.ts opretter testdata via REST API'et
 ```
 
 **Structure Decision**: Ét Next.js-projekt i roden af repoet. Brugerflade og API deler build og

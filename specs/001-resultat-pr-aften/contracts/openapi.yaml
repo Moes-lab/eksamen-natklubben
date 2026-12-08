@@ -1430,6 +1430,7 @@ components:
             - guest_counts_incomplete
             - cash_count_incomplete
             - night_report_incomplete
+            - no_event
             - no_staff_expense
             - fixed_costs_not_registered
         label:
@@ -1438,7 +1439,11 @@ components:
         source: { $ref: '#/components/schemas/RevenueSource' }
         blocksClosing:
           type: boolean
-          description: true, hvis punktet skal håndteres, før aftenen kan afsluttes.
+          description: >-
+            true, hvis punktet skal håndteres, før aftenen kan afsluttes: revenue_not_registered,
+            guest_counts_incomplete, cash_count_incomplete, night_report_incomplete og no_event.
+            false for revenue_missing (med begrundelse), no_staff_expense og
+            fixed_costs_not_registered (data-model.md, Tilstande → Komplet).
 
     # ------------------------------------------------ Auth og brugere
     LoginRequest:
@@ -1488,7 +1493,7 @@ components:
       required: [username, role, initialPassword]
       additionalProperties: false
       properties:
-        username: { type: string, pattern: '^[a-z0-9._-]{3,64}$' }
+        username: { type: string, pattern: '^[A-Za-z0-9._-]{3,64}$', description: Gemmes med små bogstaver. Unik uden forskel på store og små bogstaver. }
         displayName: { type: [string, 'null'], maxLength: 80 }
         role: { $ref: '#/components/schemas/Role' }
         initialPassword: { type: string, minLength: 12, maxLength: 128 }

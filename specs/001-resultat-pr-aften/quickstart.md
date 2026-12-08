@@ -385,7 +385,7 @@ Resultaterne gemmes i `test-results/` (JUnit-XML og Playwright-rapport) som doku
 | SC-007 | Adgangsmatrix-test: alle operationer × anonym og tre roller ud fra `x-roles` |
 | SC-008 | Historiktest: hver ændring giver en historikpost med bruger, tidspunkt og gammel/ny værdi |
 | SC-009 | V12 og V13 (manuel, dokumenteret) |
-| P1-acceptkriterier | Integrations- og E2E-test pr. scenarie i spec'en (V1–V7 som E2E) |
+| Acceptkriterier (US1–US8) | Integrationstest pr. scenarie i spec'en; E2E-test i CI for V1, V2, V5–V8 og V10 |
 
 ## 8. Klar til drift
 

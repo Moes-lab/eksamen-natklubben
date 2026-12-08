@@ -45,8 +45,9 @@ erDiagram
   djs |o--o{ expenses : "kan være knyttet til"
 ```
 
-En åbningsdag kan oprettes uden events, men brugerfladen kræver mindst ét event, før night reporten
-kan udfyldes.
+En åbningsdag kan oprettes uden events, men den kan først afsluttes, når den har mindst ét event (se
+Tilstande → Komplet). Reglen håndhæves af serveren, og brugerfladen beder om et event, før night
+reporten vises.
 
 ## Enums
 
@@ -70,7 +71,7 @@ kan udfyldes.
 | Kolonne | Type | Regler |
 | --- | --- | --- |
 | id | integer identity | PK |
-| username | text | Unik uden forskel på store og små bogstaver (unikt indeks på `lower(username)`). 3–64 tegn `[a-z0-9._-]`. |
+| username | text | Gemmes med små bogstaver: API'et laver brugernavnet om til små bogstaver ved oprettelse og login. 3–64 tegn `[a-z0-9._-]` efter omdannelsen. Unikt indeks på `lower(username)`. |
 | display_name | text null | ≤ 80 tegn |
 | role | role | |
 | password_hash | text | Argon2id. Eksponeres aldrig i API'et. |
@@ -311,6 +312,9 @@ planned ──POST /close (kræver komplet registrering)──▶ closed
   2. Alle fire gæstekategorier er udfyldt.
   3. Alle tre felter i kasseopgørelsen er udfyldt.
   4. Night reporten har stemning (1–5) og aftenens forløb.
+  5. Åbningsdagen har mindst ét event.
+- En indtægt med status `missing` og begrundelse blokerer ikke afslutningen, men gør resultatet
+  foreløbigt.
 - Udgifter kræves ikke for at afslutte, fordi de kan komme senere (antagelse Å-03).
 
 **Bruger:** aktiv ↔ deaktiveret. Deaktivering sletter brugerens sessioner.
