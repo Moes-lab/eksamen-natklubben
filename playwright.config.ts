@@ -1,4 +1,9 @@
+import { existsSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
+
+// The specs log in with the stack's INITIAL_MANAGER_* values, so read the same .env
+// that docker compose uses (locally and in CI). Variables already set win.
+if (existsSync(".env")) process.loadEnvFile(".env");
 
 const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 

@@ -7,9 +7,9 @@ export type Role = "manager" | "shift_manager" | "booker";
 
 export const baseURL = process.env.E2E_BASE_URL ?? "http://localhost:3000";
 
-const MANAGER_USERNAME = process.env.E2E_MANAGER_USERNAME ?? "manager";
+const MANAGER_USERNAME = process.env.E2E_MANAGER_USERNAME ?? process.env.INITIAL_MANAGER_USERNAME ?? "manager";
 // The initial password from INITIAL_MANAGER_PASSWORD; it must be changed at first login.
-const MANAGER_INITIAL_PASSWORD = process.env.E2E_MANAGER_PASSWORD ?? "change-me-at-first-login";
+const MANAGER_INITIAL_PASSWORD = process.env.E2E_MANAGER_PASSWORD ?? process.env.INITIAL_MANAGER_PASSWORD ?? "change-me-at-first-login";
 const MANAGER_NEW_PASSWORD = process.env.E2E_MANAGER_NEW_PASSWORD ?? "e2e-manager-password-1";
 
 export type TestUser = { username: string; password: string; role: Role };
@@ -30,8 +30,9 @@ export async function loginAs(username: string, password: string): Promise<APIRe
   const api = await newApi();
   const response = await api.post("/api/v1/auth/login", { data: { username, password } });
   if (!response.ok()) {
+    const body = await response.text();
     await api.dispose();
-    throw new Error(`Login as ${username} failed: ${response.status()} ${await response.text()}`);
+    throw new Error(`Login as ${username} failed: ${response.status()} ${body}`);
   }
   return api;
 }
