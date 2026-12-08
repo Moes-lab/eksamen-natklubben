@@ -1,0 +1,2341 @@
+openapi: 3.1.0
+info:
+  title: Natklubben – resultat pr. åbningsdag
+  version: 1.0.0
+  description: |
+    REST API'et bag brugerfladen (feature 001-resultat-pr-aften). Kontrakten er designet i
+    `/speckit-plan`. Det OpenAPI-dokument, implementeringen genererer, skal have de samme
+    operationer (kontrakttest, se research R-15).
+
+    **Regler for alle operationer**
+    - Login med session-cookie kræves overalt undtagen `POST /auth/login`. Uden gyldig session
+      svarer alle andre operationer `401`.
+    - `x-roles` er de roller, der må kalde operationen. Andre roller får `403`.
+    - `x-scope` beskriver ekstra begrænsninger på data. Data uden for rollens scope giver `403`.
+    - **Shift manager-scope**: åbningsdage med status `planned` og dato ≤ driftsdato.
+    - **Driftsdato**: dagens dato i Europe/Copenhagen. Den skifter kl. 08:00, så en optælling efter
+      midnat hører til aftenen før.
+    - Afsluttede åbningsdage kan kun ændres af manager (antagelse Å-04). Bookeren kan dog altid
+      markere særlige forhold.
+    - Alle operationer kan svare `503`, hvis databasen ikke svarer.
+    - `x-requirements` henviser til user stories (US), funktionelle krav (FR) og
+      ikke-funktionelle krav (NF).
+
+    **Formater**
+    - Beløb er heltal i øre: 26.050,00 kr. = `2605000`. Kun kassedifferencen må være negativ.
+    - Datoer er `YYYY-MM-DD`, måneder `YYYY-MM`, og tidspunkter er ISO 8601 med tidszone.
+    - Fejl er `application/problem+json` (RFC 9457) med dansk tekst.
+servers:
+  - url: /api/v1
+security:
+  - sessionCookie: []
+tags:
+  - name: Auth
+  - name: Brugere
+  - name: Åbningsdage
+  - name: Events
+  - name: Arrangører og DJs
+  - name: Registrering
+  - name: Udgifter
+  - name: Faste udgifter
+  - name: Resultater og rapporter
+  - name: Mål
+  - name: Historik
+
+paths:
+  # ---------------------------------------------------------------- Auth
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: login
+      summary: Log ind
+      description: >-
+        Opretter en session og sætter session-cookien. Ukendt brugernavn og forkert adgangskode
+        giver samme fejl. Efter 5 fejlforsøg er kontoen låst i 15 minutter.
+      security: []
+      x-public: true
+      x-requirements: [US-05, FR-001, NF-01]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/LoginRequest' }
+      responses:
+        '200':
+          description: Logget ind.
+          headers:
+            Set-Cookie:
+              description: 'session=<token>; HttpOnly; SameSite=Lax; Path=/; Secure i drift'
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentUser' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: Log ud
+      x-roles: [manager, shift_manager, booker]
+      x-requirements: [US-05]
+      responses:
+        '204': { description: Logget ud. Sessionen er slettet. }
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: Hent den indloggede bruger
+      x-roles: [manager, shift_manager, booker]
+      x-requirements: [US-05]
+      responses:
+        '200':
+          description: Den indloggede bruger.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CurrentUser' }
+  /auth/password:
+    post:
+      tags: [Auth]
+      operationId: changePassword
+      summary: Skift egen adgangskode
+      description: Logger brugerens andre sessioner ud.
+      x-roles: [manager, shift_manager, booker]
+      x-requirements: [US-05, NF-01]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChangePasswordRequest' }
+      responses:
+        '204': { description: Adgangskoden er skiftet. }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ---------------------------------------------------------------- Brugere
+  /users:
+    get:
+      tags: [Brugere]
+      operationId: listUsers
+      summary: List brugere
+      x-roles: [manager]
+      x-requirements: [US-05, FR-002]
+      responses:
+        '200':
+          description: Alle brugere, også deaktiverede.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Brugere]
+      operationId: createUser
+      summary: Opret bruger med rolle
+      x-roles: [manager]
+      x-requirements: [US-05, FR-002]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserCreate' }
+      responses:
+        '201':
+          description: Brugeren er oprettet og skal skifte adgangskode ved første login.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /users/{userId}:
+    parameters:
+      - $ref: '#/components/parameters/UserIdPath'
+    patch:
+      tags: [Brugere]
+      operationId: updateUser
+      summary: Ret bruger (navn, rolle, aktiv, ny adgangskode)
+      description: >-
+        Deaktivering logger brugeren ud med det samme. Brugerens registreringer bevares. Den sidste
+        aktive manager kan ikke deaktiveres eller miste rollen (409).
+      x-roles: [manager]
+      x-requirements: [US-05, FR-002]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/UserUpdate' }
+      responses:
+        '200':
+          description: Opdateret bruger.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/User' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ---------------------------------------------------------------- Åbningsdage
+  /opening-days:
+    get:
+      tags: [Åbningsdage]
+      operationId: searchOpeningDays
+      summary: Søg i og list åbningsdage
+      description: Nyeste først. Uden filtre vises de seneste åbningsdage.
+      x-roles: [manager, shift_manager, booker]
+      x-scope: 'shift_manager: kun åbningsdage i shift manager-scope.'
+      x-requirements: [US-21, US-16, FR-023, FR-016]
+      parameters:
+        - $ref: '#/components/parameters/FromOptionalQuery'
+        - $ref: '#/components/parameters/ToOptionalQuery'
+        - $ref: '#/components/parameters/OrganizerIdQuery'
+        - $ref: '#/components/parameters/DjIdQuery'
+        - $ref: '#/components/parameters/EventTypeQuery'
+        - $ref: '#/components/parameters/EventNameQuery'
+        - $ref: '#/components/parameters/WeekdayQuery'
+        - $ref: '#/components/parameters/StatusQuery'
+        - $ref: '#/components/parameters/ExcludeSpecialQuery'
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Åbningsdage, der matcher filtrene. Tom liste, hvis ingen findes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpeningDayList' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Åbningsdage]
+      operationId: createOpeningDay
+      summary: Opret åbningsdag, evt. med events og lineup
+      description: Aldersgrænsen foreslås ud fra ugedagen, hvis den ikke angives.
+      x-roles: [manager, booker, shift_manager]
+      x-scope: 'shift_manager: kun dato ≤ driftsdato (antagelse, clarify Q2).'
+      x-requirements: [US-19, FR-004, FR-005]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpeningDayCreate' }
+      responses:
+        '201':
+          description: Åbningsdagen er oprettet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpeningDay' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /opening-days/{date}:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    get:
+      tags: [Åbningsdage]
+      operationId: getOpeningDay
+      summary: Hent åbningsdag med events og status
+      x-roles: [manager, shift_manager, booker]
+      x-scope: 'shift_manager: kun åbningsdage i shift manager-scope.'
+      x-requirements: [US-22, FR-004, FR-024]
+      responses:
+        '200':
+          description: Åbningsdagen.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpeningDay' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Åbningsdage]
+      operationId: updateOpeningDay
+      summary: Ret aldersgrænse, entrépris eller særlige forhold
+      x-roles: [manager, booker, shift_manager]
+      x-scope: >-
+        booker: alle felter, mens dagen er planned, derefter kun særlige forhold.
+        shift_manager: kun aldersgrænse og entrépris i shift manager-scope.
+      x-requirements: [US-25, FR-004, FR-006]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OpeningDayUpdate' }
+      responses:
+        '200':
+          description: Opdateret åbningsdag.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpeningDay' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Åbningsdage]
+      operationId: deleteOpeningDay
+      summary: Slet en planlagt åbningsdag uden registreringer
+      x-roles: [manager, booker]
+      x-requirements: [US-19, FR-004]
+      responses:
+        '204': { description: Slettet. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Events
+  /opening-days/{date}/events:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    post:
+      tags: [Events]
+      operationId: addEvent
+      summary: Tilføj event (fx early event eller koncert) til åbningsdagen
+      x-roles: [manager, booker, shift_manager]
+      x-scope: 'booker: kun planlagte dage. shift_manager: kun shift manager-scope.'
+      x-requirements: [US-19, US-16, FR-005, FR-009]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventInput' }
+      responses:
+        '201':
+          description: Eventet er oprettet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /events/{eventId}:
+    parameters:
+      - $ref: '#/components/parameters/EventIdPath'
+    patch:
+      tags: [Events]
+      operationId: updateEvent
+      summary: Ret event, arrangør eller lineup (fx ved afbud)
+      x-roles: [manager, booker, shift_manager]
+      x-scope: 'booker: kun planlagte dage. shift_manager: kun shift manager-scope.'
+      x-requirements: [US-16, US-20, FR-009]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventUpdate' }
+      responses:
+        '200':
+          description: Opdateret event.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Event' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Events]
+      operationId: deleteEvent
+      summary: Fjern event fra åbningsdagen
+      x-roles: [manager, booker, shift_manager]
+      x-scope: 'booker: kun planlagte dage. shift_manager: kun shift manager-scope.'
+      x-requirements: [US-16, FR-009]
+      responses:
+        '204': { description: Fjernet. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Arrangører og DJs
+  /organizers:
+    get:
+      tags: [Arrangører og DJs]
+      operationId: listOrganizers
+      summary: List arrangører
+      x-roles: [manager, shift_manager, booker]
+      x-requirements: [US-19, FR-005]
+      parameters:
+        - $ref: '#/components/parameters/NameQuery'
+      responses:
+        '200':
+          description: Arrangører sorteret efter navn.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Organizer' }
+    post:
+      tags: [Arrangører og DJs]
+      operationId: createOrganizer
+      summary: Opret arrangør
+      x-roles: [manager, shift_manager, booker]
+      x-requirements: [US-19, FR-005]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NameInput' }
+      responses:
+        '201':
+          description: Arrangøren er oprettet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organizer' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /organizers/{organizerId}:
+    parameters:
+      - $ref: '#/components/parameters/OrganizerIdPath'
+    patch:
+      tags: [Arrangører og DJs]
+      operationId: updateOrganizer
+      summary: Omdøb arrangør
+      x-roles: [manager, booker]
+      x-requirements: [US-19, FR-005]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NameInput' }
+      responses:
+        '200':
+          description: Opdateret arrangør.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Organizer' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /organizers/{organizerId}/stats:
+    parameters:
+      - $ref: '#/components/parameters/OrganizerIdPath'
+    get:
+      tags: [Arrangører og DJs]
+      operationId: getOrganizerStats
+      summary: Nøgletal for en arrangør på tværs af aftener
+      x-roles: [manager, booker]
+      x-requirements: [US-23, FR-025, FR-028]
+      parameters:
+        - $ref: '#/components/parameters/FromOptionalQuery'
+        - $ref: '#/components/parameters/ToOptionalQuery'
+        - $ref: '#/components/parameters/ExcludeSpecialQuery'
+      responses:
+        '200':
+          description: Nøgletal og arrangørens aftener (nyeste først).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrganizerStats' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /djs:
+    get:
+      tags: [Arrangører og DJs]
+      operationId: listDjs
+      summary: List DJs
+      x-roles: [manager, shift_manager, booker]
+      x-requirements: [US-19, FR-005]
+      parameters:
+        - $ref: '#/components/parameters/NameQuery'
+      responses:
+        '200':
+          description: DJs sorteret efter navn.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Dj' }
+    post:
+      tags: [Arrangører og DJs]
+      operationId: createDj
+      summary: Opret DJ
+      x-roles: [manager, shift_manager, booker]
+      x-requirements: [US-19, FR-005]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DjInput' }
+      responses:
+        '201':
+          description: DJ'en er oprettet.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dj' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /djs/{djId}:
+    parameters:
+      - $ref: '#/components/parameters/DjIdPath'
+    patch:
+      tags: [Arrangører og DJs]
+      operationId: updateDj
+      summary: Ret DJ (navn, lokal eller international)
+      x-roles: [manager, booker]
+      x-requirements: [US-19, FR-005]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DjUpdate' }
+      responses:
+        '200':
+          description: Opdateret DJ.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Dj' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /djs/{djId}/stats:
+    parameters:
+      - $ref: '#/components/parameters/DjIdPath'
+    get:
+      tags: [Arrangører og DJs]
+      operationId: getDjStats
+      summary: Nøgletal for en DJ på tværs af aftener
+      x-roles: [manager, booker]
+      x-requirements: [US-23, FR-025, FR-028]
+      parameters:
+        - $ref: '#/components/parameters/FromOptionalQuery'
+        - $ref: '#/components/parameters/ToOptionalQuery'
+        - $ref: '#/components/parameters/ExcludeSpecialQuery'
+      responses:
+        '200':
+          description: Nøgletal og DJ'ens aftener (nyeste først).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/DjStats' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Registrering
+  /opening-days/{date}/revenues:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    get:
+      tags: [Registrering]
+      operationId: getRevenues
+      summary: Aftenens indtægter pr. kilde
+      description: Returnerer altid alle fire kilder. Ikke-registrerede kilder har status not_registered.
+      x-roles: [manager, shift_manager, booker]
+      x-scope: 'shift_manager: kun shift manager-scope.'
+      x-requirements: [US-14, US-22, FR-007, FR-016]
+      responses:
+        '200':
+          description: Indtægter pr. kilde.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RevenueList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /opening-days/{date}/revenues/{source}:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+      - $ref: '#/components/parameters/SourcePath'
+    put:
+      tags: [Registrering]
+      operationId: putRevenue
+      summary: Registrér eller ret én indtægtskilde
+      description: >-
+        Idempotent: der findes højst én registrering pr. kilde pr. aften (FR-007). status closed
+        tæller 0 kr. status missing kræver en begrundelse og gør resultatet foreløbigt.
+      x-roles: [manager, shift_manager]
+      x-scope: 'shift_manager: kun shift manager-scope. Afsluttede dage: kun manager.'
+      x-requirements: [US-14, US-18, FR-007, FR-011, FR-015, FR-035]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RevenueInput' }
+      responses:
+        '200':
+          description: Den gemte indtægt.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Revenue' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /opening-days/{date}/guest-counts:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    get:
+      tags: [Registrering]
+      operationId: getGuestCounts
+      summary: Aftenens gæstetal pr. kategori
+      x-roles: [manager, shift_manager, booker]
+      x-scope: 'shift_manager: kun shift manager-scope.'
+      x-requirements: [US-15, US-22, FR-008]
+      responses:
+        '200':
+          description: Gæstetal. Felter er null, hvis de ikke er registreret.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuestCounts' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Registrering]
+      operationId: putGuestCounts
+      summary: Registrér eller ret gæstetal
+      x-roles: [manager, shift_manager]
+      x-scope: 'shift_manager: kun shift manager-scope. Afsluttede dage: kun manager.'
+      x-requirements: [US-15, US-18, FR-008, FR-015, FR-017]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GuestCountsInput' }
+      responses:
+        '200':
+          description: De gemte gæstetal med totaler.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GuestCounts' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /opening-days/{date}/cash-count:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    get:
+      tags: [Registrering]
+      operationId: getCashCount
+      summary: Indebarens kasseopgørelse
+      x-roles: [manager, shift_manager]
+      x-scope: 'shift_manager: kun shift manager-scope.'
+      x-requirements: [FR-036]
+      responses:
+        '200':
+          description: Kasseopgørelsen. Felter er null, hvis de ikke er registreret.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CashCount' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Registrering]
+      operationId: putCashCount
+      summary: Registrér eller ret kasseopgørelsen
+      description: Kassedifferencen må være negativ. Kasseopgørelsen indgår ikke i resultatet.
+      x-roles: [manager, shift_manager]
+      x-scope: 'shift_manager: kun shift manager-scope. Afsluttede dage: kun manager.'
+      x-requirements: [FR-036, FR-015]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CashCountInput' }
+      responses:
+        '200':
+          description: Den gemte kasseopgørelse.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CashCount' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /opening-days/{date}/night-report:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    get:
+      tags: [Registrering]
+      operationId: getNightReport
+      summary: Aftenens night report
+      x-roles: [manager, shift_manager, booker]
+      x-scope: 'shift_manager: kun shift manager-scope.'
+      x-requirements: [US-16, US-22, FR-009, FR-024]
+      responses:
+        '200':
+          description: Night reporten. exists er false, hvis den ikke er udfyldt.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NightReport' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    put:
+      tags: [Registrering]
+      operationId: putNightReport
+      summary: Udfyld eller ret night reporten
+      description: Event, arrangør og lineup rettes via events-operationerne.
+      x-roles: [manager, shift_manager]
+      x-scope: 'shift_manager: kun shift manager-scope. Afsluttede dage: kun manager.'
+      x-requirements: [US-16, US-18, FR-009]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NightReportInput' }
+      responses:
+        '200':
+          description: Den gemte night report.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NightReport' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /opening-days/{date}/completeness:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    get:
+      tags: [Registrering]
+      operationId: getCompleteness
+      summary: Hvad mangler, før aftenen kan afsluttes
+      x-roles: [manager, shift_manager]
+      x-scope: 'shift_manager: kun shift manager-scope.'
+      x-requirements: [US-17, FR-010, FR-019]
+      responses:
+        '200':
+          description: Liste over manglende punkter, og om aftenen kan afsluttes.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Completeness' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /opening-days/{date}/close:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    post:
+      tags: [Registrering]
+      operationId: closeOpeningDay
+      summary: Afslut aftenen
+      description: >-
+        Kræver komplet registrering (se data-model.md, Tilstande). Svarer 409 med listen
+        "missing", hvis noget mangler, eller hvis aftenen allerede er afsluttet.
+      x-roles: [manager, shift_manager]
+      x-scope: 'shift_manager: kun shift manager-scope.'
+      x-requirements: [US-17, FR-010]
+      responses:
+        '200':
+          description: Aftenen er afsluttet med navn og tidspunkt.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OpeningDay' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Udgifter
+  /opening-days/{date}/expenses:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    get:
+      tags: [Udgifter]
+      operationId: listExpensesForDay
+      summary: Aftenens udgifter
+      x-roles: [manager, booker]
+      x-scope: 'booker: kun udgifter i gruppen artist.'
+      x-requirements: [US-07, US-20, FR-012, FR-013]
+      responses:
+        '200':
+          description: Aftenens udgifter.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpenseList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /expenses:
+    post:
+      tags: [Udgifter]
+      operationId: createExpense
+      summary: Registrér udgift på én eller flere aftener
+      description: >-
+        Med flere datoer fordeles beløbet ligeligt efter dato. De første aftener får evt. 1 øre
+        ekstra, så summen passer præcis (antagelse Å-08).
+      x-roles: [manager, booker]
+      x-scope: >-
+        booker: kun kategorier i gruppen artist. Kategorier i gruppen fixed og skjulte kategorier
+        kan ikke bruges.
+      x-requirements: [US-07, US-20, FR-012, FR-013, FR-015]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExpenseCreate' }
+      responses:
+        '201':
+          description: Udgiften er registreret (én række pr. aften).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpenseCreateResult' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /expenses/{expenseId}:
+    parameters:
+      - $ref: '#/components/parameters/ExpenseIdPath'
+    patch:
+      tags: [Udgifter]
+      operationId: updateExpense
+      summary: Ret udgift
+      x-roles: [manager, booker]
+      x-scope: 'booker: kun udgifter i gruppen artist.'
+      x-requirements: [US-07, US-20, FR-012, FR-013]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExpenseUpdate' }
+      responses:
+        '200':
+          description: Opdateret udgift.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Expense' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Udgifter]
+      operationId: deleteExpense
+      summary: Slet udgift (fx ved afbud)
+      x-roles: [manager, booker]
+      x-scope: 'booker: kun udgifter i gruppen artist.'
+      x-requirements: [US-20, FR-012, FR-013]
+      responses:
+        '204': { description: Slettet. Sletningen står i historikken. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /expense-categories:
+    get:
+      tags: [Udgifter]
+      operationId: listExpenseCategories
+      summary: List udgiftskategorier
+      x-roles: [manager, booker]
+      x-scope: 'booker: kun gruppen artist.'
+      x-requirements: [US-08, FR-014]
+      parameters:
+        - $ref: '#/components/parameters/IncludeHiddenQuery'
+      responses:
+        '200':
+          description: Kategorier sorteret efter gruppe og navn.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ExpenseCategory' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [Udgifter]
+      operationId: createExpenseCategory
+      summary: Tilføj udgiftskategori
+      x-roles: [manager]
+      x-requirements: [US-08, FR-014]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExpenseCategoryCreate' }
+      responses:
+        '201':
+          description: Kategorien er oprettet og kan bruges med det samme.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpenseCategory' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /expense-categories/{categoryId}:
+    parameters:
+      - $ref: '#/components/parameters/CategoryIdPath'
+    patch:
+      tags: [Udgifter]
+      operationId: updateExpenseCategory
+      summary: Omdøb, skjul eller vis udgiftskategori
+      x-roles: [manager]
+      x-requirements: [US-08, FR-014]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ExpenseCategoryUpdate' }
+      responses:
+        '200':
+          description: Opdateret kategori.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ExpenseCategory' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Udgifter]
+      operationId: deleteExpenseCategory
+      summary: Slet en ubrugt udgiftskategori
+      description: En brugt kategori eller en systemkategori kan kun skjules (409).
+      x-roles: [manager]
+      x-requirements: [US-08, FR-014]
+      responses:
+        '204': { description: Slettet. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+
+  # ---------------------------------------------------------------- Faste udgifter
+  /fixed-costs:
+    get:
+      tags: [Faste udgifter]
+      operationId: getFixedCostsForMonth
+      summary: Månedens faste udgifter og andel pr. åbningsdag
+      x-roles: [manager]
+      x-requirements: [FR-037]
+      parameters:
+        - $ref: '#/components/parameters/MonthQuery'
+      responses:
+        '200':
+          description: Faste udgifter for måneden.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixedCostMonth' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    post:
+      tags: [Faste udgifter]
+      operationId: createFixedCost
+      summary: Registrér fast udgift for en måned
+      x-roles: [manager]
+      x-requirements: [FR-037, FR-015]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FixedCostCreate' }
+      responses:
+        '201':
+          description: Den faste udgift er registreret.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixedCost' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /fixed-costs/{fixedCostId}:
+    parameters:
+      - $ref: '#/components/parameters/FixedCostIdPath'
+    patch:
+      tags: [Faste udgifter]
+      operationId: updateFixedCost
+      summary: Ret fast udgift
+      x-roles: [manager]
+      x-requirements: [FR-037]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/FixedCostUpdate' }
+      responses:
+        '200':
+          description: Opdateret fast udgift.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/FixedCost' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+    delete:
+      tags: [Faste udgifter]
+      operationId: deleteFixedCost
+      summary: Slet fast udgift
+      x-roles: [manager]
+      x-requirements: [FR-037]
+      responses:
+        '204': { description: Slettet. Sletningen står i historikken. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ---------------------------------------------------------------- Resultater og rapporter
+  /opening-days/{date}/result:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    get:
+      tags: [Resultater og rapporter]
+      operationId: getResult
+      summary: Dækningsbidrag og fuldt resultat for én åbningsdag
+      description: Beregnes ud fra de nyeste tal ved hvert kald (research R-13).
+      x-roles: [manager]
+      x-requirements: [US-01, US-02, US-11, US-13, FR-018, FR-019, FR-020, FR-022, FR-034, FR-037]
+      responses:
+        '200':
+          description: Resultatet fordelt på poster.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ResultBreakdown' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /reports/period:
+    get:
+      tags: [Resultater og rapporter]
+      operationId: getPeriodReport
+      summary: Alle åbningsdage i en periode med resultat og totaler (dashboard)
+      description: >-
+        Grundlag for dashboardets KPI-kort, søjlediagram, linjegraf og tabel (research R-12).
+        Perioden må højst være 366 dage.
+      x-roles: [manager]
+      x-requirements: [US-03, US-11, US-09, FR-021, FR-022, FR-032]
+      parameters:
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/EventTypeQuery'
+        - $ref: '#/components/parameters/OrganizerIdQuery'
+        - $ref: '#/components/parameters/EventNameQuery'
+        - $ref: '#/components/parameters/ExcludeSpecialQuery'
+      responses:
+        '200':
+          description: Én række pr. åbningsdag (ældste først) og totaler.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PeriodReport' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /reports/compare:
+    get:
+      tags: [Resultater og rapporter]
+      operationId: compareNights
+      summary: Sammenlign aftener på samme ugedag eller pr. arrangør
+      description: Angiv weekday, organizerId eller begge.
+      x-roles: [manager, booker]
+      x-requirements: [US-24, FR-026, FR-028]
+      parameters:
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/WeekdayQuery'
+        - $ref: '#/components/parameters/OrganizerIdQuery'
+        - $ref: '#/components/parameters/ExcludeSpecialQuery'
+      responses:
+        '200':
+          description: Aftenerne side om side.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CompareReport' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /reports/before-after:
+    get:
+      tags: [Resultater og rapporter]
+      operationId: compareBeforeAfter
+      summary: Mål effekten af en ændring (samme ugedag før og efter)
+      x-roles: [manager]
+      x-requirements: [US-04, FR-027, FR-028]
+      parameters:
+        - name: weekday
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/Weekday' }
+        - name: beforeFrom
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/IsoDate' }
+        - name: beforeTo
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/IsoDate' }
+        - name: afterFrom
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/IsoDate' }
+        - name: afterTo
+          in: query
+          required: true
+          schema: { $ref: '#/components/schemas/IsoDate' }
+        - $ref: '#/components/parameters/ExcludeSpecialQuery'
+      responses:
+        '200':
+          description: Nøgletal for de to perioder.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/BeforeAfterReport' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /reports/staffing:
+    get:
+      tags: [Resultater og rapporter]
+      operationId: getStaffingReport
+      summary: Tidligere sammenlignelige aftener som grundlag for bemanding
+      description: Angiv weekday, organizerId eller begge.
+      x-roles: [manager]
+      x-requirements: [US-12, FR-029, FR-028]
+      parameters:
+        - $ref: '#/components/parameters/FromQuery'
+        - $ref: '#/components/parameters/ToQuery'
+        - $ref: '#/components/parameters/WeekdayQuery'
+        - $ref: '#/components/parameters/OrganizerIdQuery'
+        - $ref: '#/components/parameters/ExcludeSpecialQuery'
+      responses:
+        '200':
+          description: Aftener med gæstetal, barsalg og personaleudgift.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/StaffingReport' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+  /reports/monthly-export:
+    get:
+      tags: [Resultater og rapporter]
+      operationId: exportMonth
+      summary: Månedens tal som CSV til månedsregnskabet
+      description: >-
+        UTF-8 med BOM og semikolon som skilletegn, så filen åbner korrekt i dansk Excel. Én linje
+        pr. åbningsdag og en totallinje. Beløb i kroner med komma (fx 26050,00). Kolonner: dato;
+        ugedag; events; entré; indebar; udebar; garderobe; omsætning i alt; én kolonne pr.
+        udgiftskategori; aftenens udgifter; dækningsbidrag; andel faste udgifter; fuldt resultat.
+      x-roles: [manager]
+      x-requirements: [US-10, FR-033]
+      parameters:
+        - $ref: '#/components/parameters/MonthQuery'
+      responses:
+        '200':
+          description: CSV-fil.
+          headers:
+            Content-Disposition:
+              description: 'attachment; filename="natklubben-2026-01.csv"'
+              schema: { type: string }
+          content:
+            text/csv:
+              schema: { type: string }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ---------------------------------------------------------------- Mål
+  /goals:
+    get:
+      tags: [Mål]
+      operationId: listGoals
+      summary: Mål pr. ugedag
+      x-roles: [manager]
+      x-requirements: [US-09, FR-032]
+      responses:
+        '200':
+          description: Alle mål.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoalList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [Mål]
+      operationId: replaceGoals
+      summary: Erstat alle mål
+      description: En tom liste fjerner alle mål.
+      x-roles: [manager]
+      x-requirements: [US-09, FR-032]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GoalList' }
+      responses:
+        '200':
+          description: De gemte mål.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GoalList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/ValidationError' }
+
+  # ---------------------------------------------------------------- Historik
+  /opening-days/{date}/history:
+    parameters:
+      - $ref: '#/components/parameters/DatePath'
+    get:
+      tags: [Historik]
+      operationId: getHistory
+      summary: Hvem har registreret og rettet aftenens tal og hvornår
+      description: >-
+        Poster for datoen og ændringer i samme måned, der påvirker andelen af faste udgifter.
+        Nyeste først.
+      x-roles: [manager]
+      x-requirements: [US-06, FR-030, FR-031]
+      parameters:
+        - $ref: '#/components/parameters/LimitQuery'
+        - $ref: '#/components/parameters/OffsetQuery'
+      responses:
+        '200':
+          description: Historikposter.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/HistoryList' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+      description: Sættes af POST /auth/login. HttpOnly, SameSite=Lax og Secure i drift.
+
+  parameters:
+    DatePath:
+      name: date
+      in: path
+      required: true
+      description: Åbningsdagens dato (den dato, aftenen starter).
+      schema: { $ref: '#/components/schemas/IsoDate' }
+    SourcePath:
+      name: source
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/RevenueSource' }
+    UserIdPath:
+      name: userId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    EventIdPath:
+      name: eventId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    OrganizerIdPath:
+      name: organizerId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    DjIdPath:
+      name: djId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    ExpenseIdPath:
+      name: expenseId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    CategoryIdPath:
+      name: categoryId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    FixedCostIdPath:
+      name: fixedCostId
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/Id' }
+    FromQuery:
+      name: from
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/IsoDate' }
+    ToQuery:
+      name: to
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/IsoDate' }
+    FromOptionalQuery:
+      name: from
+      in: query
+      schema: { $ref: '#/components/schemas/IsoDate' }
+    ToOptionalQuery:
+      name: to
+      in: query
+      schema: { $ref: '#/components/schemas/IsoDate' }
+    WeekdayQuery:
+      name: weekday
+      in: query
+      schema: { $ref: '#/components/schemas/Weekday' }
+    OrganizerIdQuery:
+      name: organizerId
+      in: query
+      schema: { $ref: '#/components/schemas/Id' }
+    DjIdQuery:
+      name: djId
+      in: query
+      schema: { $ref: '#/components/schemas/Id' }
+    EventTypeQuery:
+      name: eventType
+      in: query
+      schema: { $ref: '#/components/schemas/EventType' }
+    EventNameQuery:
+      name: q
+      in: query
+      description: Søg i eventnavn (del af navnet, uden forskel på store og små bogstaver).
+      schema: { type: string, minLength: 1, maxLength: 120 }
+    NameQuery:
+      name: q
+      in: query
+      description: Søg i navn (del af navnet, uden forskel på store og små bogstaver).
+      schema: { type: string, minLength: 1, maxLength: 120 }
+    StatusQuery:
+      name: status
+      in: query
+      schema: { $ref: '#/components/schemas/OpeningDayStatus' }
+    ExcludeSpecialQuery:
+      name: excludeSpecial
+      in: query
+      description: Udelad aftener med særlige forhold (US-04, US-24, US-25).
+      schema: { type: boolean, default: false }
+    IncludeHiddenQuery:
+      name: includeHidden
+      in: query
+      schema: { type: boolean, default: false }
+    MonthQuery:
+      name: month
+      in: query
+      required: true
+      schema: { $ref: '#/components/schemas/YearMonth' }
+    LimitQuery:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+    OffsetQuery:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+
+  responses:
+    Unauthorized:
+      description: Ikke logget ind, eller sessionen er udløbet.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+          example: { type: /problems/unauthorized, title: Du er ikke logget ind., status: 401 }
+    Forbidden:
+      description: Logget ind, men rollen eller data uden for rollens scope giver ikke adgang.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+          example: { type: /problems/forbidden, title: Din rolle har ikke adgang til dette., status: 403 }
+    NotFound:
+      description: Findes ikke.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    Conflict:
+      description: >-
+        Konflikt med eksisterende data, fx dato findes allerede, navnet findes, kategorien er brugt,
+        aftenen mangler tal eller er allerede afsluttet.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    ValidationError:
+      description: Ugyldige værdier. errors angiver felt og fejl.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+          example:
+            type: /problems/validation
+            title: Ugyldige værdier
+            status: 422
+            errors:
+              - path: amountOre
+                message: Beløbet skal være et helt antal øre og mindst 0.
+    TooManyRequests:
+      description: For mange fejlede login. Kontoen er midlertidigt låst.
+      headers:
+        Retry-After:
+          description: Sekunder til næste forsøg.
+          schema: { type: integer }
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+    ServiceUnavailable:
+      description: Databasen svarer ikke. Kan returneres af alle operationer.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/ProblemDetails' }
+          example: { type: /problems/unavailable, title: Databasen svarer ikke lige nu. Prøv igen om lidt., status: 503 }
+
+  schemas:
+    # ------------------------------------------------ Grundtyper
+    Id:
+      type: integer
+      minimum: 1
+    IsoDate:
+      type: string
+      format: date
+      examples: ['2026-01-03']
+    YearMonth:
+      type: string
+      pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+      examples: ['2026-01']
+    Timestamp:
+      type: string
+      format: date-time
+    AmountOre:
+      type: integer
+      minimum: 0
+      description: Beløb i øre (heltal). 26.050,00 kr. = 2605000.
+      examples: [2605000]
+    NullableAmountOre:
+      type: [integer, 'null']
+      description: Beløb i øre. null = mangler.
+    Weekday:
+      type: integer
+      minimum: 1
+      maximum: 7
+      description: ISO-ugedag (1 = mandag, 4 = torsdag, 5 = fredag, 6 = lørdag).
+    Role:
+      type: string
+      enum: [manager, shift_manager, booker]
+    OpeningDayStatus:
+      type: string
+      enum: [planned, closed]
+    SpecialCondition:
+      type: string
+      enum: [school_holiday, public_holiday, private_event, other]
+      description: Skoleferie, helligdag, firmafest eller andet.
+    EventType:
+      type: string
+      enum: [club_night, early_event, concert, other]
+    DjOrigin:
+      type: string
+      enum: [local, international]
+    RevenueSource:
+      type: string
+      enum: [entrance, main_bar, backyard, wardrobe]
+      description: Entré, indebar (Main bar), udebar (Backyard) og garderobe (Wardrobe).
+    RevenueStatus:
+      type: string
+      enum: [not_registered, registered, closed, missing]
+      description: closed = kilden var lukket (0 kr.). missing = kunne ikke aflæses (med begrundelse).
+    ExpenseGroup:
+      type: string
+      enum: [artist, staff, bar, other, fixed]
+    GoalMetric:
+      type: string
+      enum: [paying_guests, contribution, full_result]
+
+    # ------------------------------------------------ Fejl
+    ProblemDetails:
+      type: object
+      required: [title, status]
+      properties:
+        type: { type: string, format: uri-reference }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        errors:
+          type: array
+          items: { $ref: '#/components/schemas/FieldError' }
+        missing:
+          type: array
+          description: Ved 409 fra close – det, der mangler.
+          items: { $ref: '#/components/schemas/MissingItem' }
+    FieldError:
+      type: object
+      required: [path, message]
+      properties:
+        path: { type: string, examples: [amountOre] }
+        message: { type: string }
+    MissingItem:
+      type: object
+      required: [code, label, blocksClosing]
+      properties:
+        code:
+          type: string
+          enum:
+            - revenue_not_registered
+            - revenue_missing
+            - guest_counts_incomplete
+            - cash_count_incomplete
+            - night_report_incomplete
+            - no_event
+            - no_staff_expense
+            - fixed_costs_not_registered
+        label:
+          type: string
+          examples: ['Garderobe: mangler (kassen kunne ikke printe)']
+        source: { $ref: '#/components/schemas/RevenueSource' }
+        blocksClosing:
+          type: boolean
+          description: >-
+            true, hvis punktet skal håndteres, før aftenen kan afsluttes: revenue_not_registered,
+            guest_counts_incomplete, cash_count_incomplete, night_report_incomplete og no_event.
+            false for revenue_missing (med begrundelse), no_staff_expense og
+            fixed_costs_not_registered (data-model.md, Tilstande → Komplet).
+
+    # ------------------------------------------------ Auth og brugere
+    LoginRequest:
+      type: object
+      required: [username, password]
+      additionalProperties: false
+      properties:
+        username: { type: string, minLength: 1, maxLength: 64 }
+        password: { type: string, minLength: 1, maxLength: 128 }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      additionalProperties: false
+      properties:
+        currentPassword: { type: string, minLength: 1, maxLength: 128 }
+        newPassword: { type: string, minLength: 12, maxLength: 128 }
+    UserRef:
+      type: object
+      required: [id, username, displayName]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        username: { type: string }
+        displayName: { type: [string, 'null'] }
+    CurrentUser:
+      type: object
+      required: [id, username, displayName, role, mustChangePassword]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        username: { type: string }
+        displayName: { type: [string, 'null'] }
+        role: { $ref: '#/components/schemas/Role' }
+        mustChangePassword: { type: boolean }
+    User:
+      type: object
+      required: [id, username, displayName, role, isActive, mustChangePassword, lastLoginAt, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        username: { type: string }
+        displayName: { type: [string, 'null'] }
+        role: { $ref: '#/components/schemas/Role' }
+        isActive: { type: boolean }
+        mustChangePassword: { type: boolean }
+        lastLoginAt: { type: [string, 'null'], format: date-time }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    UserCreate:
+      type: object
+      required: [username, role, initialPassword]
+      additionalProperties: false
+      properties:
+        username: { type: string, pattern: '^[A-Za-z0-9._-]{3,64}$', description: Gemmes med små bogstaver. Unik uden forskel på store og små bogstaver. }
+        displayName: { type: [string, 'null'], maxLength: 80 }
+        role: { $ref: '#/components/schemas/Role' }
+        initialPassword: { type: string, minLength: 12, maxLength: 128 }
+    UserUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        displayName: { type: [string, 'null'], maxLength: 80 }
+        role: { $ref: '#/components/schemas/Role' }
+        isActive: { type: boolean }
+        newPassword: { type: string, minLength: 12, maxLength: 128 }
+
+    # ------------------------------------------------ Arrangører, DJs og events
+    NameInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+    OrganizerRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+    Organizer:
+      type: object
+      required: [id, name, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    DjRef:
+      type: object
+      required: [id, name, origin]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        origin:
+          oneOf:
+            - { $ref: '#/components/schemas/DjOrigin' }
+            - { type: 'null' }
+    Dj:
+      type: object
+      required: [id, name, origin, createdAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        origin:
+          oneOf:
+            - { $ref: '#/components/schemas/DjOrigin' }
+            - { type: 'null' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+    DjInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        origin:
+          oneOf:
+            - { $ref: '#/components/schemas/DjOrigin' }
+            - { type: 'null' }
+    DjUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        origin:
+          oneOf:
+            - { $ref: '#/components/schemas/DjOrigin' }
+            - { type: 'null' }
+    Event:
+      type: object
+      required: [id, name, type, genre, organizer, djs, position]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/EventType' }
+        genre: { type: [string, 'null'] }
+        organizer:
+          oneOf:
+            - { $ref: '#/components/schemas/OrganizerRef' }
+            - { type: 'null' }
+        djs:
+          type: array
+          items: { $ref: '#/components/schemas/DjRef' }
+        position: { type: integer, minimum: 0 }
+    EventBrief:
+      type: object
+      required: [id, name, type, organizer]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        type: { $ref: '#/components/schemas/EventType' }
+        organizer:
+          oneOf:
+            - { $ref: '#/components/schemas/OrganizerRef' }
+            - { type: 'null' }
+    EventInput:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        type: { $ref: '#/components/schemas/EventType' }
+        genre: { type: [string, 'null'], maxLength: 60 }
+        organizerId: { type: [integer, 'null'], minimum: 1 }
+        djIds:
+          type: array
+          uniqueItems: true
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Id' }
+        position: { type: integer, minimum: 0, maximum: 20 }
+    EventUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 120 }
+        type: { $ref: '#/components/schemas/EventType' }
+        genre: { type: [string, 'null'], maxLength: 60 }
+        organizerId: { type: [integer, 'null'], minimum: 1 }
+        djIds:
+          type: array
+          uniqueItems: true
+          maxItems: 20
+          items: { $ref: '#/components/schemas/Id' }
+        position: { type: integer, minimum: 0, maximum: 20 }
+
+    # ------------------------------------------------ Åbningsdage
+    OpeningDaySummary:
+      type: object
+      required:
+        - date
+        - weekday
+        - status
+        - ageLimit
+        - entrancePriceOre
+        - specialCondition
+        - specialConditionNote
+        - events
+        - payingGuests
+        - totalGuests
+        - revenueTotalOre
+        - isProvisional
+        - nightReportExists
+        - isComplete
+      properties:
+        date: { $ref: '#/components/schemas/IsoDate' }
+        weekday: { $ref: '#/components/schemas/Weekday' }
+        status: { $ref: '#/components/schemas/OpeningDayStatus' }
+        ageLimit: { type: integer, minimum: 16, maximum: 30 }
+        entrancePriceOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        specialCondition:
+          oneOf:
+            - { $ref: '#/components/schemas/SpecialCondition' }
+            - { type: 'null' }
+        specialConditionNote: { type: [string, 'null'] }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/Event' }
+        payingGuests: { type: [integer, 'null'] }
+        totalGuests: { type: [integer, 'null'] }
+        revenueTotalOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        isProvisional: { type: boolean }
+        nightReportExists: { type: boolean }
+        isComplete: { type: boolean, description: Klar til at blive afsluttet eller allerede afsluttet. }
+    OpeningDay:
+      allOf:
+        - $ref: '#/components/schemas/OpeningDaySummary'
+        - type: object
+          required: [createdBy, createdAt, closedBy, closedAt]
+          properties:
+            createdBy: { $ref: '#/components/schemas/UserRef' }
+            createdAt: { $ref: '#/components/schemas/Timestamp' }
+            closedBy:
+              oneOf:
+                - { $ref: '#/components/schemas/UserRef' }
+                - { type: 'null' }
+            closedAt: { type: [string, 'null'], format: date-time }
+    OpeningDayList:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/OpeningDaySummary' }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer }
+        offset: { type: integer }
+    OpeningDayCreate:
+      type: object
+      required: [date]
+      additionalProperties: false
+      properties:
+        date: { $ref: '#/components/schemas/IsoDate' }
+        ageLimit: { type: integer, minimum: 16, maximum: 30 }
+        entrancePriceOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        specialCondition:
+          oneOf:
+            - { $ref: '#/components/schemas/SpecialCondition' }
+            - { type: 'null' }
+        specialConditionNote: { type: [string, 'null'], maxLength: 200 }
+        events:
+          type: array
+          maxItems: 5
+          items: { $ref: '#/components/schemas/EventInput' }
+    OpeningDayUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        ageLimit: { type: integer, minimum: 16, maximum: 30 }
+        entrancePriceOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        specialCondition:
+          oneOf:
+            - { $ref: '#/components/schemas/SpecialCondition' }
+            - { type: 'null' }
+        specialConditionNote: { type: [string, 'null'], maxLength: 200 }
+
+    # ------------------------------------------------ Registrering
+    Revenue:
+      type: object
+      required: [source, status, amountOre, missingReason, updatedBy, updatedAt]
+      properties:
+        source: { $ref: '#/components/schemas/RevenueSource' }
+        status: { $ref: '#/components/schemas/RevenueStatus' }
+        amountOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        missingReason: { type: [string, 'null'] }
+        updatedBy:
+          oneOf:
+            - { $ref: '#/components/schemas/UserRef' }
+            - { type: 'null' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    RevenueList:
+      type: object
+      required: [date, items, totalOre, isProvisional]
+      properties:
+        date: { $ref: '#/components/schemas/IsoDate' }
+        items:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items: { $ref: '#/components/schemas/Revenue' }
+        totalOre:
+          $ref: '#/components/schemas/NullableAmountOre'
+        isProvisional: { type: boolean }
+    RevenueInput:
+      oneOf:
+        - $ref: '#/components/schemas/RevenueRegisteredInput'
+        - $ref: '#/components/schemas/RevenueClosedInput'
+        - $ref: '#/components/schemas/RevenueMissingInput'
+      discriminator:
+        propertyName: status
+        mapping:
+          registered: '#/components/schemas/RevenueRegisteredInput'
+          closed: '#/components/schemas/RevenueClosedInput'
+          missing: '#/components/schemas/RevenueMissingInput'
+    RevenueRegisteredInput:
+      type: object
+      required: [status, amountOre]
+      additionalProperties: false
+      properties:
+        status: { type: string, const: registered }
+        amountOre: { $ref: '#/components/schemas/AmountOre' }
+    RevenueClosedInput:
+      type: object
+      required: [status]
+      additionalProperties: false
+      properties:
+        status: { type: string, const: closed }
+    RevenueMissingInput:
+      type: object
+      required: [status, missingReason]
+      additionalProperties: false
+      properties:
+        status: { type: string, const: missing }
+        missingReason: { type: string, minLength: 1, maxLength: 200, examples: ['Kassen kunne ikke printe'] }
+    GuestCounts:
+      type: object
+      required: [paying, guestList, regularPlusOne, companions, totalGuests, updatedBy, updatedAt]
+      properties:
+        paying: { type: [integer, 'null'], minimum: 0 }
+        guestList: { type: [integer, 'null'], minimum: 0 }
+        regularPlusOne: { type: [integer, 'null'], minimum: 0, description: Bakkemønt. }
+        companions: { type: [integer, 'null'], minimum: 0 }
+        totalGuests: { type: [integer, 'null'], description: 'null, hvis en kategori mangler.' }
+        updatedBy:
+          oneOf:
+            - { $ref: '#/components/schemas/UserRef' }
+            - { type: 'null' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    GuestCountsInput:
+      type: object
+      additionalProperties: false
+      properties:
+        paying: { type: [integer, 'null'], minimum: 0 }
+        guestList: { type: [integer, 'null'], minimum: 0 }
+        regularPlusOne: { type: [integer, 'null'], minimum: 0 }
+        companions: { type: [integer, 'null'], minimum: 0 }
+    CashCount:
+      type: object
+      required: [differenceOre, floatStartOre, cashTotalOre, updatedBy, updatedAt]
+      properties:
+        differenceOre: { type: [integer, 'null'], description: Må være negativ. }
+        floatStartOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        cashTotalOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        updatedBy:
+          oneOf:
+            - { $ref: '#/components/schemas/UserRef' }
+            - { type: 'null' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    CashCountInput:
+      type: object
+      additionalProperties: false
+      properties:
+        differenceOre: { type: [integer, 'null'], examples: [-7000] }
+        floatStartOre: { type: [integer, 'null'], minimum: 0 }
+        cashTotalOre: { type: [integer, 'null'], minimum: 0 }
+    NightReport:
+      type: object
+      required: [exists, moodScore, moodComment, narrative, problems, damages, followUpNotes, updatedBy, updatedAt]
+      properties:
+        exists: { type: boolean }
+        moodScore: { type: [integer, 'null'], minimum: 1, maximum: 5 }
+        moodComment: { type: [string, 'null'] }
+        narrative: { type: [string, 'null'], description: Aftenens forløb. }
+        problems: { type: [string, 'null'] }
+        damages: { type: [string, 'null'] }
+        followUpNotes: { type: [string, 'null'] }
+        updatedBy:
+          oneOf:
+            - { $ref: '#/components/schemas/UserRef' }
+            - { type: 'null' }
+        updatedAt: { type: [string, 'null'], format: date-time }
+    NightReportInput:
+      type: object
+      additionalProperties: false
+      properties:
+        moodScore: { type: [integer, 'null'], minimum: 1, maximum: 5 }
+        moodComment: { type: [string, 'null'], maxLength: 500 }
+        narrative: { type: [string, 'null'], maxLength: 5000 }
+        problems: { type: [string, 'null'], maxLength: 5000 }
+        damages: { type: [string, 'null'], maxLength: 5000 }
+        followUpNotes: { type: [string, 'null'], maxLength: 5000 }
+    Completeness:
+      type: object
+      required: [date, canClose, missing]
+      properties:
+        date: { $ref: '#/components/schemas/IsoDate' }
+        canClose: { type: boolean }
+        missing:
+          type: array
+          items: { $ref: '#/components/schemas/MissingItem' }
+
+    # ------------------------------------------------ Udgifter
+    ExpenseCategoryRef:
+      type: object
+      required: [id, name, group]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        group: { $ref: '#/components/schemas/ExpenseGroup' }
+    ExpenseCategory:
+      type: object
+      required: [id, name, group, isHidden, isSystem, inUse]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        name: { type: string }
+        group: { $ref: '#/components/schemas/ExpenseGroup' }
+        isHidden: { type: boolean }
+        isSystem: { type: boolean }
+        inUse: { type: boolean }
+    ExpenseCategoryCreate:
+      type: object
+      required: [name, group]
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        group: { $ref: '#/components/schemas/ExpenseGroup' }
+    ExpenseCategoryUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        name: { type: string, minLength: 1, maxLength: 60 }
+        isHidden: { type: boolean }
+    Expense:
+      type: object
+      required: [id, date, category, amountOre, description, dj, allocationGroupId, createdBy, createdAt, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        date: { $ref: '#/components/schemas/IsoDate' }
+        category: { $ref: '#/components/schemas/ExpenseCategoryRef' }
+        amountOre: { $ref: '#/components/schemas/AmountOre' }
+        description: { type: [string, 'null'] }
+        dj:
+          oneOf:
+            - { $ref: '#/components/schemas/DjRef' }
+            - { type: 'null' }
+        allocationGroupId: { type: [string, 'null'], format: uuid }
+        createdBy: { $ref: '#/components/schemas/UserRef' }
+        createdAt: { $ref: '#/components/schemas/Timestamp' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    ExpenseList:
+      type: object
+      required: [date, items, totalOre]
+      properties:
+        date: { $ref: '#/components/schemas/IsoDate' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Expense' }
+        totalOre: { $ref: '#/components/schemas/AmountOre' }
+    ExpenseCreate:
+      type: object
+      required: [categoryId, amountOre, dates]
+      additionalProperties: false
+      properties:
+        categoryId: { $ref: '#/components/schemas/Id' }
+        amountOre: { $ref: '#/components/schemas/AmountOre' }
+        description: { type: [string, 'null'], maxLength: 200 }
+        djId: { type: [integer, 'null'], minimum: 1 }
+        dates:
+          type: array
+          description: Én dato = udgift på én aften. Flere datoer = beløbet fordeles ligeligt.
+          minItems: 1
+          maxItems: 7
+          uniqueItems: true
+          items: { $ref: '#/components/schemas/IsoDate' }
+    ExpenseCreateResult:
+      type: object
+      required: [allocationGroupId, items]
+      properties:
+        allocationGroupId: { type: [string, 'null'], format: uuid }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/Expense' }
+    ExpenseUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        categoryId: { $ref: '#/components/schemas/Id' }
+        amountOre: { $ref: '#/components/schemas/AmountOre' }
+        description: { type: [string, 'null'], maxLength: 200 }
+        djId: { type: [integer, 'null'], minimum: 1 }
+
+    # ------------------------------------------------ Faste udgifter
+    FixedCost:
+      type: object
+      required: [id, month, category, amountOre, note, updatedBy, updatedAt]
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        month: { $ref: '#/components/schemas/YearMonth' }
+        category: { $ref: '#/components/schemas/ExpenseCategoryRef' }
+        amountOre: { $ref: '#/components/schemas/AmountOre' }
+        note: { type: [string, 'null'] }
+        updatedBy: { $ref: '#/components/schemas/UserRef' }
+        updatedAt: { $ref: '#/components/schemas/Timestamp' }
+    FixedCostMonth:
+      type: object
+      required: [month, items, totalOre, openingDayCount, sharePerDayOre]
+      properties:
+        month: { $ref: '#/components/schemas/YearMonth' }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/FixedCost' }
+        totalOre: { $ref: '#/components/schemas/AmountOre' }
+        openingDayCount: { type: integer, minimum: 0 }
+        sharePerDayOre:
+          type: [integer, 'null']
+          description: >-
+            Grundandel pr. åbningsdag (totalOre / openingDayCount rundet ned). De første
+            totalOre mod openingDayCount dage får 1 øre ekstra. null, hvis der ingen åbningsdage er.
+    FixedCostCreate:
+      type: object
+      required: [month, categoryId, amountOre]
+      additionalProperties: false
+      properties:
+        month: { $ref: '#/components/schemas/YearMonth' }
+        categoryId: { $ref: '#/components/schemas/Id' }
+        amountOre: { $ref: '#/components/schemas/AmountOre' }
+        note: { type: [string, 'null'], maxLength: 200 }
+    FixedCostUpdate:
+      type: object
+      minProperties: 1
+      additionalProperties: false
+      properties:
+        amountOre: { $ref: '#/components/schemas/AmountOre' }
+        note: { type: [string, 'null'], maxLength: 200 }
+
+    # ------------------------------------------------ Resultater og rapporter
+    RevenueLine:
+      type: object
+      required: [source, status, amountOre]
+      properties:
+        source: { $ref: '#/components/schemas/RevenueSource' }
+        status: { $ref: '#/components/schemas/RevenueStatus' }
+        amountOre: { $ref: '#/components/schemas/NullableAmountOre' }
+    CategoryAmount:
+      type: object
+      required: [category, amountOre]
+      properties:
+        category: { $ref: '#/components/schemas/ExpenseCategoryRef' }
+        amountOre: { $ref: '#/components/schemas/AmountOre' }
+    BarFigures:
+      type: object
+      required: [mainBarOre, backyardOre, barSalesOre, perPayingGuestOre, perGuestOre, barExpensesOre, barResultOre]
+      properties:
+        mainBarOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        backyardOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        barSalesOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        perPayingGuestOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        perGuestOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        barExpensesOre:
+          $ref: '#/components/schemas/NullableAmountOre'
+        barResultOre:
+          type: [integer, 'null']
+          description: Barsalg minus udgifter i gruppen bar. null, hvis der ingen barudgifter er (FR-034).
+    GoalStatus:
+      type: object
+      required: [metric, target, actual, isBelow]
+      properties:
+        metric: { $ref: '#/components/schemas/GoalMetric' }
+        target: { type: integer, minimum: 0 }
+        actual: { type: [integer, 'null'] }
+        isBelow: { type: boolean }
+    ResultBreakdown:
+      type: object
+      required:
+        - date
+        - weekday
+        - status
+        - isProvisional
+        - missing
+        - revenues
+        - revenueTotalOre
+        - expensesByCategory
+        - nightExpensesTotalOre
+        - contributionOre
+        - fixedCostShareOre
+        - fullResultOre
+        - isLoss
+        - payingGuests
+        - totalGuests
+        - bar
+        - goals
+      properties:
+        date: { $ref: '#/components/schemas/IsoDate' }
+        weekday: { $ref: '#/components/schemas/Weekday' }
+        status: { $ref: '#/components/schemas/OpeningDayStatus' }
+        isProvisional: { type: boolean }
+        missing:
+          type: array
+          items: { $ref: '#/components/schemas/MissingItem' }
+        revenues:
+          type: array
+          items: { $ref: '#/components/schemas/RevenueLine' }
+        revenueTotalOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        expensesByCategory:
+          type: array
+          items: { $ref: '#/components/schemas/CategoryAmount' }
+        nightExpensesTotalOre: { $ref: '#/components/schemas/AmountOre' }
+        contributionOre: { type: [integer, 'null'], description: Dækningsbidrag. Kan være negativt. }
+        fixedCostShareOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        fullResultOre: { type: [integer, 'null'], description: Fuldt resultat. Kan være negativt. }
+        isLoss: { type: boolean }
+        payingGuests: { type: [integer, 'null'] }
+        totalGuests: { type: [integer, 'null'] }
+        bar: { $ref: '#/components/schemas/BarFigures' }
+        goals:
+          type: array
+          items: { $ref: '#/components/schemas/GoalStatus' }
+    PeriodDay:
+      type: object
+      required:
+        - date
+        - weekday
+        - events
+        - specialCondition
+        - isProvisional
+        - entranceOre
+        - barOre
+        - wardrobeOre
+        - revenueTotalOre
+        - nightExpensesOre
+        - fixedCostShareOre
+        - contributionOre
+        - fullResultOre
+        - isLoss
+        - payingGuests
+        - totalGuests
+        - barPerPayingGuestOre
+        - barPerGuestOre
+        - belowGoal
+      properties:
+        date: { $ref: '#/components/schemas/IsoDate' }
+        weekday: { $ref: '#/components/schemas/Weekday' }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/EventBrief' }
+        specialCondition:
+          oneOf:
+            - { $ref: '#/components/schemas/SpecialCondition' }
+            - { type: 'null' }
+        isProvisional: { type: boolean }
+        entranceOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        barOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        wardrobeOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        revenueTotalOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        nightExpensesOre: { $ref: '#/components/schemas/AmountOre' }
+        fixedCostShareOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        contributionOre: { type: [integer, 'null'] }
+        fullResultOre: { type: [integer, 'null'] }
+        isLoss: { type: boolean }
+        payingGuests: { type: [integer, 'null'] }
+        totalGuests: { type: [integer, 'null'] }
+        barPerPayingGuestOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        barPerGuestOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        belowGoal:
+          type: array
+          items: { $ref: '#/components/schemas/GoalMetric' }
+    PeriodTotals:
+      type: object
+      description: >-
+        Summer over alle åbningsdage i perioden med de tilgængelige værdier. contributionOre =
+        revenueTotalOre − nightExpensesOre, og fullResultOre = contributionOre − fixedCostShareOre
+        (data-model, Periodens totaler).
+      required:
+        - openingDayCount
+        - provisionalDayCount
+        - lossDayCount
+        - entranceOre
+        - barOre
+        - wardrobeOre
+        - revenueTotalOre
+        - nightExpensesOre
+        - fixedCostShareOre
+        - contributionOre
+        - fullResultOre
+        - payingGuests
+        - totalGuests
+        - barPerPayingGuestOre
+        - barPerGuestOre
+      properties:
+        openingDayCount: { type: integer, minimum: 0 }
+        provisionalDayCount: { type: integer, minimum: 0 }
+        lossDayCount: { type: integer, minimum: 0 }
+        entranceOre: { $ref: '#/components/schemas/AmountOre' }
+        barOre: { $ref: '#/components/schemas/AmountOre' }
+        wardrobeOre: { $ref: '#/components/schemas/AmountOre' }
+        revenueTotalOre: { $ref: '#/components/schemas/AmountOre' }
+        nightExpensesOre: { $ref: '#/components/schemas/AmountOre' }
+        fixedCostShareOre: { $ref: '#/components/schemas/AmountOre' }
+        contributionOre: { type: integer }
+        fullResultOre: { type: [integer, 'null'], description: 'null, hvis en dag mangler faste udgifter.' }
+        payingGuests: { type: integer, minimum: 0 }
+        totalGuests: { type: integer, minimum: 0 }
+        barPerPayingGuestOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        barPerGuestOre: { $ref: '#/components/schemas/NullableAmountOre' }
+    PeriodReport:
+      type: object
+      required: [from, to, days, totals]
+      properties:
+        from: { $ref: '#/components/schemas/IsoDate' }
+        to: { $ref: '#/components/schemas/IsoDate' }
+        days:
+          type: array
+          items: { $ref: '#/components/schemas/PeriodDay' }
+        totals: { $ref: '#/components/schemas/PeriodTotals' }
+    CompareNight:
+      type: object
+      required: [date, weekday, events, specialCondition, payingGuests, totalGuests, entranceOre, barOre, barPerPayingGuestOre, barPerGuestOre]
+      properties:
+        date: { $ref: '#/components/schemas/IsoDate' }
+        weekday: { $ref: '#/components/schemas/Weekday' }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/EventBrief' }
+        specialCondition:
+          oneOf:
+            - { $ref: '#/components/schemas/SpecialCondition' }
+            - { type: 'null' }
+        payingGuests: { type: [integer, 'null'] }
+        totalGuests: { type: [integer, 'null'] }
+        entranceOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        barOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        barPerPayingGuestOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        barPerGuestOre: { $ref: '#/components/schemas/NullableAmountOre' }
+    CompareReport:
+      type: object
+      required: [from, to, weekday, organizerId, excludeSpecial, nights]
+      properties:
+        from: { $ref: '#/components/schemas/IsoDate' }
+        to: { $ref: '#/components/schemas/IsoDate' }
+        weekday: { type: [integer, 'null'], minimum: 1, maximum: 7 }
+        organizerId: { type: [integer, 'null'] }
+        excludeSpecial: { type: boolean }
+        nights:
+          type: array
+          items: { $ref: '#/components/schemas/CompareNight' }
+    PeriodStats:
+      type: object
+      required: [from, to, nightCount, avgPayingGuests, avgTotalGuests, avgDoorAndBarRevenueOre, entrancePricesOre]
+      properties:
+        from: { $ref: '#/components/schemas/IsoDate' }
+        to: { $ref: '#/components/schemas/IsoDate' }
+        nightCount: { type: integer, minimum: 0 }
+        avgPayingGuests: { type: [number, 'null'], description: Én decimal. }
+        avgTotalGuests: { type: [number, 'null'], description: Én decimal. }
+        avgDoorAndBarRevenueOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        entrancePricesOre:
+          type: array
+          description: De entrépriser, der gjaldt i perioden.
+          items: { $ref: '#/components/schemas/AmountOre' }
+    BeforeAfterReport:
+      type: object
+      required: [weekday, excludeSpecial, before, after]
+      properties:
+        weekday: { $ref: '#/components/schemas/Weekday' }
+        excludeSpecial: { type: boolean }
+        before: { $ref: '#/components/schemas/PeriodStats' }
+        after: { $ref: '#/components/schemas/PeriodStats' }
+    StaffingNight:
+      type: object
+      required: [date, weekday, events, totalGuests, barSalesOre, revenueTotalOre, staffCostOre, staffCostShare]
+      properties:
+        date: { $ref: '#/components/schemas/IsoDate' }
+        weekday: { $ref: '#/components/schemas/Weekday' }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/EventBrief' }
+        totalGuests: { type: [integer, 'null'] }
+        barSalesOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        revenueTotalOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        staffCostOre: { $ref: '#/components/schemas/AmountOre' }
+        staffCostShare:
+          type: [number, 'null']
+          description: Personaleudgift som andel af omsætningen (0,182 = 18,2 %). Tre decimaler.
+    StaffingReport:
+      type: object
+      required: [from, to, weekday, organizerId, excludeSpecial, nights]
+      properties:
+        from: { $ref: '#/components/schemas/IsoDate' }
+        to: { $ref: '#/components/schemas/IsoDate' }
+        weekday: { type: [integer, 'null'], minimum: 1, maximum: 7 }
+        organizerId: { type: [integer, 'null'] }
+        excludeSpecial: { type: boolean }
+        nights:
+          type: array
+          items: { $ref: '#/components/schemas/StaffingNight' }
+    StatsNight:
+      type: object
+      required: [date, events, specialCondition, payingGuests, entranceOre, barOre, nightReportExists]
+      properties:
+        date: { $ref: '#/components/schemas/IsoDate' }
+        events:
+          type: array
+          items: { $ref: '#/components/schemas/EventBrief' }
+        specialCondition:
+          oneOf:
+            - { $ref: '#/components/schemas/SpecialCondition' }
+            - { type: 'null' }
+        payingGuests: { type: [integer, 'null'] }
+        entranceOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        barOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        nightReportExists: { type: boolean }
+    EntityStats:
+      type: object
+      required: [nightCount, avgPayingGuests, avgDoorAndBarRevenueOre, basedOnSingleNight, nights]
+      properties:
+        nightCount: { type: integer, minimum: 0 }
+        avgPayingGuests: { type: [number, 'null'], description: Én decimal. }
+        avgDoorAndBarRevenueOre: { $ref: '#/components/schemas/NullableAmountOre' }
+        basedOnSingleNight: { type: boolean, description: 'true, hvis nøgletallene kun bygger på én aften.' }
+        nights:
+          type: array
+          items: { $ref: '#/components/schemas/StatsNight' }
+    OrganizerStats:
+      allOf:
+        - type: object
+          required: [organizer]
+          properties:
+            organizer: { $ref: '#/components/schemas/OrganizerRef' }
+        - $ref: '#/components/schemas/EntityStats'
+    DjStats:
+      allOf:
+        - type: object
+          required: [dj]
+          properties:
+            dj: { $ref: '#/components/schemas/DjRef' }
+        - $ref: '#/components/schemas/EntityStats'
+
+    # ------------------------------------------------ Mål og historik
+    Goal:
+      type: object
+      required: [weekday, metric, target]
+      additionalProperties: false
+      properties:
+        weekday: { $ref: '#/components/schemas/Weekday' }
+        metric: { $ref: '#/components/schemas/GoalMetric' }
+        target:
+          type: integer
+          minimum: 0
+          description: Antal betalende gæster (paying_guests) eller beløb i øre (contribution, full_result).
+    GoalList:
+      type: object
+      required: [goals]
+      additionalProperties: false
+      properties:
+        goals:
+          type: array
+          maxItems: 21
+          items: { $ref: '#/components/schemas/Goal' }
+    HistoryEntry:
+      type: object
+      required: [id, occurredAt, user, action, entityType, entityId, field, oldValue, newValue]
+      properties:
+        id: { type: integer }
+        occurredAt: { $ref: '#/components/schemas/Timestamp' }
+        user:
+          oneOf:
+            - { $ref: '#/components/schemas/UserRef' }
+            - { type: 'null' }
+        action:
+          type: string
+          enum: [create, update, delete, close]
+        entityType: { type: string, examples: [revenue] }
+        entityId: { type: string }
+        field: { type: [string, 'null'], examples: [amountOre] }
+        oldValue: { description: Gammel værdi (JSON). null ved oprettelse. }
+        newValue: { description: Ny værdi (JSON). null ved sletning. }
+    HistoryList:
+      type: object
+      required: [items, total, limit, offset]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/HistoryEntry' }
+        total: { type: integer, minimum: 0 }
+        limit: { type: integer }
+        offset: { type: integer }
