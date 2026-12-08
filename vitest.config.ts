@@ -1,13 +1,7 @@
-import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const r = (path: string) => fileURLToPath(new URL(path, import.meta.url));
-
-// tests/support/global-setup.ts starts PostgreSQL in Testcontainers (task T023).
-// Until it exists, the integration project runs without it.
-const globalSetupFile = "./tests/support/global-setup.ts";
-const globalSetup = existsSync(r(globalSetupFile)) ? [globalSetupFile] : [];
 
 export default defineConfig({
   resolve: {
@@ -36,7 +30,9 @@ export default defineConfig({
           name: "integration",
           include: ["tests/integration/**/*.test.ts", "tests/contract/**/*.test.ts"],
           environment: "node",
-          globalSetup,
+          // Starts PostgreSQL in Testcontainers once for all files (task T023).
+          globalSetup: ["./tests/support/global-setup.ts"],
+          setupFiles: ["./tests/support/setup-env.ts"],
           // One PostgreSQL container is shared, so files run one at a time.
           fileParallelism: false,
           testTimeout: 30_000,
