@@ -26,7 +26,7 @@ sammenligne tidligere aftener og vurdere dem ud fra samlede tal frem for mavefor
 
 ### Session 2026-12-07
 
-- Data: tre anonymiserede night reports fra Natklubben (modtaget 2026-12-07) → A: Rapporterne
+- Referencegrundlag: Tre faktiske night reports fra Natklubben (modtaget 2026-12-07) blev gennemgået i anonymiseret form. Rapporterne
   er fri tekst på engelsk med et talafsnit (Main bar = indebar, Backyard = udebar, Entrance =
   entré, Wardrobe = garderobe, Total) samt kassedifference, byttepenge ved start og kontant i alt
   for indebaren og en liste med noter til opfølgning. Beløb har øre. Rapporterne indeholder hverken

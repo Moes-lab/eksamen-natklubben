@@ -163,13 +163,13 @@ constitution og gruppens valg. Der er ingen `NEEDS CLARIFICATION` tilbage i Tech
   ikke tilgår databasen. Uden reglerne kunne Next.js Server Components kalde databasen direkte.
 - **Alternativer:** Kun en konvention (brydes let). Separate pakker i et monorepo (mere opsætning).
 
-## R-11 Brugerflade: React, shadcn/ui, Tailwind og Recharts
+## R-11 Brugerflade: React, shadcn/ui, Tailwind og EvilCharts
 
 - **Beslutning:**
   - Siderne er client components, der henter data via REST med TanStack Query og en typed klient:
     `openapi-fetch` med typer, som `openapi-typescript` genererer ud fra OpenAPI-dokumentet. Der er
     ingen databasekald eller server-imports i komponenterne.
-  - UI bygges med shadcn/ui og Tailwind CSS 4. Grafer bygges med shadcn/ui charts (Recharts).
+  - UI bygges med shadcn/ui og Tailwind CSS 4. Dashboardets søjle- og linjediagrammer bygges med EvilCharts-komponenter til Recharts. Komponenterne tilføjes via shadcn og bruger de samme farver og talformater som resten af brugerfladen. [Installationsvejledning](https://evilcharts.com/docs/recharts/installation)
   - Registreringen til shift manager er mobile-first med store felter og numerisk tastatur
     (`inputMode="decimal"`).
   - Next.js' request-proxy (`src/proxy.ts`, der hed `middleware.ts` i ældre versioner) sender

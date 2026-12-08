@@ -15,7 +15,7 @@ i og sammenligne tidligere aftener.
 Teknisk er løsningen én Next.js-app (App Router, TypeScript). REST API'et er bygget med Hono og
 @hono/zod-openapi i en Route Handler, så OpenAPI 3.1 og Swagger UI genereres fra de samme
 Zod-skemaer, som validerer requests. Backend har tre lag (controller → service → repository), og kun
-repositories bruger Drizzle mod PostgreSQL. Brugerfladen (shadcn/ui, Tailwind, Recharts) henter kun
+repositories bruger Drizzle mod PostgreSQL. Brugerfladen (shadcn/ui, Tailwind, EvilCharts) henter kun
 data via REST API'et. Det hele kører i Docker Compose med to services: `app` og `db`.
 
 Beslutningerne og begrundelserne står i [research.md](research.md), datamodellen i
@@ -29,7 +29,7 @@ Beslutningerne og begrundelserne står i [research.md](research.md), datamodelle
 **Primary Dependencies**: Next.js 16 (App Router, `output: 'standalone'`) og React 19 · Hono,
 @hono/zod-openapi og @hono/swagger-ui · Zod 4 og drizzle-zod · Drizzle ORM, drizzle-kit og
 postgres.js · @node-rs/argon2 · TanStack Query, openapi-fetch og openapi-typescript · shadcn/ui,
-Tailwind CSS 4 og Recharts
+Tailwind CSS 4 og EvilCharts med Recharts som grafmotor
 
 **Storage**: PostgreSQL 17 (`postgres:17-alpine`) i containeren `db` med det navngivne volume
 `pgdata`. SQL-migrationer ligger i `drizzle/` og køres ved opstart.
@@ -65,7 +65,7 @@ R-18.
 ```mermaid
 flowchart LR
   subgraph browser["Browser (telefon eller computer)"]
-    UI["Præsentation<br/>React-sider med shadcn/ui og Recharts<br/>TanStack Query + openapi-fetch"]
+    UI["Præsentation<br/>React-sider med shadcn/ui og EvilCharts<br/>TanStack Query + openapi-fetch"]
   end
   subgraph app["Container: app (Next.js standalone, port 3000)"]
     PX["proxy.ts<br/>uden session → /login"]
@@ -233,7 +233,7 @@ specs/001-resultat-pr-aften/
 │   │   └── driftsdato.ts        # dato i Europe/Copenhagen minus 8 timer
 │   └── components/
 │       ├── ui/                  # shadcn/ui
-│       ├── charts/              # dashboardets grafer (Recharts)
+│       ├── charts/              # dashboardets grafer (EvilCharts)
 │       ├── day/                 # paneler på aftensiden: resultat, night report og særlige forhold
 │       ├── registration/        # sektioner på registreringssiden: gæster, kasse, night report og hvad mangler
 │       └── forms/               # beløbsfelt og formular til åbningsdag
