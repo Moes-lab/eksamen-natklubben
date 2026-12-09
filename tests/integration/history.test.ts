@@ -165,6 +165,13 @@ describe("every write operation is traced (SC-008)", () => {
       action: "delete",
       entityType: "event",
     });
+    // A planned evening without registrations can be deleted again (US-19).
+    await ok(send(booker, "POST", "/opening-days", { date: "2026-01-02" }), 201);
+    await expectTraced("deleteOpeningDay", booker, () => send(booker, "DELETE", "/opening-days/2026-01-02"), {
+      status: 204,
+      action: "delete",
+      entityType: "opening_day",
+    });
 
     // Registration: first time and a correction of each part
     const put = (part: string, body: unknown) => () => send(shiftManager, "PUT", `/opening-days/${V8}/${part}`, body);

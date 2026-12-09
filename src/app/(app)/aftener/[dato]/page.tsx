@@ -3,8 +3,10 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { DeleteDay } from "@/components/day/delete-day";
 import { NightOverview } from "@/components/day/night-overview";
 import { ResultPanel } from "@/components/day/result-panel";
+import { SpecialConditionEditor } from "@/components/day/special-condition-editor";
 import { Money } from "@/components/money";
 import { ErrorState, Loading } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
@@ -41,6 +43,8 @@ export default function OpeningDayPage() {
   if (day.isError) return <ErrorState error={day.error} onRetry={() => day.refetch()} />;
 
   const d = day.data;
+  // The booker plans the evenings and marks them; the manager may do everything (contracts/README.md).
+  const plans = user?.role === "manager" || user?.role === "booker";
   return (
     <div className="grid gap-4">
       <header className="grid gap-1">
@@ -53,7 +57,9 @@ export default function OpeningDayPage() {
           </Badge>
           {/* The marking is shown wherever the evening is shown (FR-006, US-25). */}
           {d.specialCondition ? (
-            <Badge variant="secondary">{SPECIAL_CONDITION_LABELS[d.specialCondition]}</Badge>
+            <Badge variant="secondary" data-testid="day-special-condition">
+              {SPECIAL_CONDITION_LABELS[d.specialCondition]}
+            </Badge>
           ) : null}
         </div>
         {d.specialCondition && d.specialConditionNote ? (
@@ -105,8 +111,13 @@ export default function OpeningDayPage() {
         </CardContent>
       </Card>
 
+      {plans ? <SpecialConditionEditor day={d} /> : null}
+
       {/* The result with the fixed-cost share is for the manager only (contracts/README.md). */}
       {user?.role === "manager" ? <ResultPanel date={d.date} /> : null}
+
+      {/* Only a planned evening can be deleted; the server also refuses one with registrations. */}
+      {plans && d.status === "planned" ? <DeleteDay day={d} /> : null}
     </div>
   );
 }

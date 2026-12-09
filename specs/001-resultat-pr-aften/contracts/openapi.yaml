@@ -273,6 +273,9 @@ paths:
       tags: [Åbningsdage]
       operationId: deleteOpeningDay
       summary: Slet en planlagt åbningsdag uden registreringer
+      description: >-
+        Events og lineup slettes med. En afsluttet aften eller en aften med indtægter, gæstetal,
+        kasseopgørelse, night report eller udgifter giver 409. Sletningen står i historikken.
       x-roles: [manager, booker]
       x-requirements: [US-19, FR-004]
       responses:
@@ -280,6 +283,7 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   # ---------------------------------------------------------------- Events
   /opening-days/{date}/events:
@@ -1023,6 +1027,9 @@ paths:
       tags: [Resultater og rapporter]
       operationId: compareBeforeAfter
       summary: Mål effekten af en ændring (samme ugedag før og efter)
+      description: >-
+        Perioden efter skal begynde efter perioden før, og hver periode må højst være 366 dage.
+        Kun aftener til og med driftsdatoen tæller med.
       x-roles: [manager]
       x-requirements: [US-04, FR-027, FR-028]
       parameters:
@@ -1060,7 +1067,7 @@ paths:
       tags: [Resultater og rapporter]
       operationId: getStaffingReport
       summary: Tidligere sammenlignelige aftener som grundlag for bemanding
-      description: Angiv weekday, organizerId eller begge.
+      description: Angiv weekday, organizerId eller begge. Kun aftener til og med driftsdatoen tæller med.
       x-roles: [manager]
       x-requirements: [US-12, FR-029, FR-028]
       parameters:
@@ -2231,13 +2238,17 @@ components:
         after: { $ref: '#/components/schemas/PeriodStats' }
     StaffingNight:
       type: object
-      required: [date, weekday, events, totalGuests, barSalesOre, revenueTotalOre, staffCostOre, staffCostShare]
+      required: [date, weekday, events, specialCondition, totalGuests, barSalesOre, revenueTotalOre, staffCostOre, staffCostShare]
       properties:
         date: { $ref: '#/components/schemas/IsoDate' }
         weekday: { $ref: '#/components/schemas/Weekday' }
         events:
           type: array
           items: { $ref: '#/components/schemas/EventBrief' }
+        specialCondition:
+          oneOf:
+            - { $ref: '#/components/schemas/SpecialCondition' }
+            - { type: 'null' }
         totalGuests: { type: [integer, 'null'] }
         barSalesOre: { $ref: '#/components/schemas/NullableAmountOre' }
         revenueTotalOre: { $ref: '#/components/schemas/NullableAmountOre' }

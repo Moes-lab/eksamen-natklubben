@@ -29,3 +29,27 @@ export function percentShare(part: number | null, whole: number | null): number 
   const tenths = divideRoundHalfUp(part === null ? null : part * 1000, whole);
   return tenths === null ? null : tenths / 10;
 }
+
+/** part / whole as a share with three decimals, e.g. 0.804 (= 80,4 %). */
+export function shareThreeDecimals(part: number | null, whole: number | null): number | null {
+  const thousandths = divideRoundHalfUp(part === null ? null : part * 1000, whole);
+  return thousandths === null ? null : thousandths / 1000;
+}
+
+// Averages use the values that exist (data-model.md, Beregnede værdier); null when none do.
+
+const present = (values: readonly (number | null)[]): number[] => values.filter((v): v is number => v !== null);
+const sum = (values: readonly number[]) => values.reduce((total, v) => total + v, 0);
+
+/** Average with one decimal, rounded half up, e.g. guests (451 + 120) / 2 = 285.5. */
+export function averageOneDecimal(values: readonly (number | null)[]): number | null {
+  const known = present(values);
+  const tenths = divideRoundHalfUp(sum(known) * 10, known.length);
+  return tenths === null ? null : tenths / 10;
+}
+
+/** Average in whole øre, rounded half up. */
+export function averageOre(values: readonly (number | null)[]): number | null {
+  const known = present(values);
+  return divideRoundHalfUp(sum(known), known.length);
+}

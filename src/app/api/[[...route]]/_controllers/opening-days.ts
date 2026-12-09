@@ -100,6 +100,28 @@ const updateOpeningDay = defineRoute(
   },
 );
 
+const deleteOpeningDay = defineRoute(
+  { roles: ["manager", "booker"] },
+  {
+    method: "delete",
+    path: "/opening-days/{date}",
+    operationId: "deleteOpeningDay",
+    tags,
+    summary: "Slet en planlagt åbningsdag uden registreringer",
+    description:
+      "Events og lineup slettes med. En afsluttet aften eller en aften med indtægter, gæstetal, kasseopgørelse, night report eller udgifter giver 409. Sletningen står i historikken.",
+    "x-requirements": ["US-19", "FR-004"],
+    request: { params: DatePathParams },
+    responses: {
+      204: { description: "Slettet." },
+      403: responses[403],
+      404: responses[404],
+      409: responses[409],
+      422: responses[422],
+    },
+  },
+);
+
 export const openingDaysRouter = createRouter()
   .openapi(searchOpeningDays, async (c) => {
     const result = await openingDayService.search(currentUser(c), c.req.valid("query"));
@@ -117,4 +139,9 @@ export const openingDaysRouter = createRouter()
     const { date } = c.req.valid("param");
     const day = await openingDayService.update(currentUser(c), date, c.req.valid("json"));
     return c.json(toOpeningDayJson(day), 200);
+  })
+  .openapi(deleteOpeningDay, async (c) => {
+    const { date } = c.req.valid("param");
+    await openingDayService.delete(currentUser(c), date);
+    return c.body(null, 204);
   });

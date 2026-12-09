@@ -4,6 +4,7 @@ import { suggestAgeLimit } from "@/lib/opening-day";
 import { djRepository } from "@/server/repositories/dj.repository";
 import {
   openingDayRepository,
+  type DayRegistration,
   type EventData,
   type EventType,
   type OpeningDayDetails,
@@ -96,6 +97,31 @@ const EVENT_NOT_FOUND = "Eventet findes ikke.";
 const SPECIAL_FIELDS = new Set(["specialCondition", "specialConditionNote"]);
 const SHIFT_MANAGER_FIELDS = new Set(["ageLimit", "entrancePriceOre"]);
 
+/** "… fordi der er registreret indtægter og udgifter." */
+const REGISTRATION_LABELS: Record<DayRegistration, string> = {
+  revenues: "indtægter",
+  guest_counts: "gæstetal",
+  cash_count: "en kasseopgørelse",
+  night_report: "en night report",
+  expenses: "udgifter",
+};
+
+/** "a", "a og b", "a, b og c" */
+function danishList(items: readonly string[]): string {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join(", ")} og ${items[items.length - 1]}`;
+}
+
+/** What the history keeps of a deleted event. */
+function deletedEventValues(event: EventData) {
+  return {
+    name: event.name,
+    type: event.type,
+    organizerId: event.organizer?.id ?? null,
+    djIds: event.djs.map((d) => d.id),
+  };
+}
+
 export function toSummary(day: OpeningDayDetails): OpeningDaySummary {
   const revenue = revenueTotal(day.revenues);
   return {
@@ -184,7 +210,9 @@ async function createEventIn(
 async function loadEventForChange(user: SessionUser, eventId: number, tx: Tx) {
   const event = await openingDayRepository.findEventWithLineup(eventId, tx);
   if (!event) throw new NotFoundError(EVENT_NOT_FOUND);
-  const day = (await openingDayRepository.findRowById(event.openingDayId, tx, "share"))!;
+  // The day (and with it the event) may have been deleted while the lock was awaited.
+  const day = await openingDayRepository.findRowById(event.openingDayId, tx, "share");
+  if (!day) throw new NotFoundError(EVENT_NOT_FOUND);
   assertDayAccess(user, day, "update");
   return { event, day };
 }
@@ -280,6 +308,56 @@ export const openingDayService = {
     return this.get(user, date);
   },
 
+  /**
+   * Deletes a planned evening without registrations, with its events (data-model.md, Tilstande →
+   * Åbningsdag). A closed evening, or one with registrations, gives 409. The history keeps the
+   * evening and its events; the deletion changes the number of evenings the month's fixed costs
+   * are split on, so it is marked as affecting the month.
+   */
+  async delete(user: SessionUser, date: string): Promise<void> {
+    await runInTransaction(async (tx) => {
+      // Locked FOR UPDATE: a registration that starts meanwhile waits, and then finds no day.
+      const day = await openingDayRepository.findRowByDate(date, tx, "delete");
+      if (!day) throw new NotFoundError(DAY_NOT_FOUND);
+      if (day.status === "closed") throw new ConflictError("En afsluttet aften kan ikke slettes.");
+      assertDayAccess(user, day, "delete");
+
+      const registered = await openingDayRepository.registrationsOf(day.id, tx);
+      if (registered.length > 0) {
+        const what = danishList(registered.map((kind) => REGISTRATION_LABELS[kind]));
+        throw new ConflictError(`Aftenen kan ikke slettes, fordi der er registreret ${what}.`);
+      }
+
+      const { events } = (await openingDayRepository.findByDate(date, tx))!;
+      for (const event of events) {
+        await auditService.delete(
+          { userId: user.id, entityType: "event", entityId: event.id, openingDayDate: date },
+          deletedEventValues(event),
+          tx,
+        );
+      }
+      await auditService.delete(
+        {
+          userId: user.id,
+          entityType: "opening_day",
+          entityId: day.id,
+          openingDayDate: date,
+          affectsMonth: monthOf(date),
+        },
+        {
+          date: day.date,
+          ageLimit: day.ageLimit,
+          entrancePriceOre: day.entrancePriceOre,
+          specialCondition: day.specialCondition,
+          specialConditionNote: day.specialConditionNote,
+          status: day.status,
+        },
+        tx,
+      );
+      await openingDayRepository.delete(day.id, tx);
+    });
+  },
+
   async addEvent(user: SessionUser, date: string, input: EventInput): Promise<EventData> {
     return runInTransaction(async (tx) => {
       const day = await openingDayRepository.findRowByDate(date, tx, "share");
@@ -330,12 +408,7 @@ export const openingDayService = {
       await openingDayRepository.deleteEvent(eventId, tx);
       await auditService.delete(
         { userId: user.id, entityType: "event", entityId: eventId, openingDayDate: day.date },
-        {
-          name: event.name,
-          type: event.type,
-          organizerId: event.organizer?.id ?? null,
-          djIds: event.djs.map((d) => d.id),
-        },
+        deletedEventValues(event),
         tx,
       );
     });

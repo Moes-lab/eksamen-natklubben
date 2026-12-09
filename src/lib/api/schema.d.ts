@@ -153,7 +153,10 @@ export interface paths {
         get: operations["getOpeningDay"];
         put?: never;
         post?: never;
-        /** Slet en planlagt åbningsdag uden registreringer */
+        /**
+         * Slet en planlagt åbningsdag uden registreringer
+         * @description Events og lineup slettes med. En afsluttet aften eller en aften med indtægter, gæstetal, kasseopgørelse, night report eller udgifter giver 409. Sletningen står i historikken.
+         */
         delete: operations["deleteOpeningDay"];
         options?: never;
         head?: never;
@@ -687,7 +690,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Mål effekten af en ændring (samme ugedag før og efter) */
+        /**
+         * Mål effekten af en ændring (samme ugedag før og efter)
+         * @description Perioden efter skal begynde efter perioden før, og hver periode må højst være 366 dage. Kun aftener til og med driftsdatoen tæller med.
+         */
         get: operations["compareBeforeAfter"];
         put?: never;
         post?: never;
@@ -706,7 +712,7 @@ export interface paths {
         };
         /**
          * Tidligere sammenlignelige aftener som grundlag for bemanding
-         * @description Angiv weekday, organizerId eller begge.
+         * @description Angiv weekday, organizerId eller begge. Kun aftener til og med driftsdatoen tæller med.
          */
         get: operations["getStaffingReport"];
         put?: never;
@@ -1323,6 +1329,7 @@ export interface components {
             date: components["schemas"]["IsoDate"];
             weekday: components["schemas"]["Weekday"];
             events: components["schemas"]["EventBrief"][];
+            specialCondition: components["schemas"]["SpecialCondition"] | null;
             totalGuests: number | null;
             barSalesOre: components["schemas"]["NullableAmountOre"];
             revenueTotalOre: components["schemas"]["NullableAmountOre"];
@@ -1823,6 +1830,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["ValidationError"];
         };
     };
     updateOpeningDay: {

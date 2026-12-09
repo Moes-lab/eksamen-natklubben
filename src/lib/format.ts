@@ -99,6 +99,11 @@ export function formatOneDecimal(n: number): string {
   return oneDecimalFormat.format(n);
 }
 
+/** A share with three decimals as a percentage: 0.804 → "80,4 %" (no line break before %) */
+export function formatShare(share: number): string {
+  return `${oneDecimalFormat.format(Math.round(share * 1000) / 10)} %`;
+}
+
 const axisFormat = new Intl.NumberFormat("da-DK", { notation: "compact", maximumFractionDigits: 1 });
 
 /** Axis ticks: øre → short kroner, e.g. 2000000 → "20 t." */

@@ -1,9 +1,15 @@
 import "server-only";
 import { and, asc, count, desc, eq, exists, gte, ilike, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
+import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core";
 import {
+  cashCounts,
   eventDjs,
   events,
+  expenses,
+  guestCounts,
+  nightReports,
   openingDays,
+  revenues,
   type EventRow,
   type NewOpeningDayRow,
   type OpeningDayRow,
@@ -101,11 +107,34 @@ export type EventChanges = Partial<NewEvent>;
 /**
  * A row lock until the transaction ends: "update" when the caller changes the day itself
  * (closing it, or its fields), "share" when the caller changes something that belongs to the
- * day and needs the day to stay as it is meanwhile (e.g. not be closed).
+ * day and needs the day to stay as it is meanwhile (e.g. not be closed), "delete" when the
+ * caller deletes the day.
  */
-export type RowLock = "update" | "share";
+export type RowLock = "update" | "share" | "delete";
 
-const LOCK_STRENGTH = { update: "no key update", share: "share" } as const;
+// "no key update" still lets new rows refer to the day; "update" (FOR UPDATE) does not, so a
+// registration that starts while the day is being deleted waits, and then finds no day.
+const LOCK_STRENGTH = { update: "no key update", share: "share", delete: "update" } as const;
+
+/** What can be registered on a day. A day with any of it cannot be deleted (data-model.md). */
+export type DayRegistration = "revenues" | "guest_counts" | "cash_count" | "night_report" | "expenses";
+
+const REGISTRATIONS: readonly DayRegistration[] = [
+  "revenues",
+  "guest_counts",
+  "cash_count",
+  "night_report",
+  "expenses",
+];
+
+/**
+ * true when `table` has a row that refers to the day `id`. The id is a parameter rather than a
+ * reference to the outer query: in a select from one table Drizzle writes the columns of a
+ * selected `sql` without the table name, so `opening_days.id` would bind to `table`'s own id.
+ */
+function registeredOn(table: PgTable, openingDayId: AnyPgColumn, id: number) {
+  return sql<boolean>`exists (select 1 from ${table} where ${openingDayId} = ${id})`;
+}
 
 const T = true as const;
 const userRef = { columns: { id: T, username: T, displayName: T } };
@@ -296,6 +325,29 @@ export const openingDayRepository = {
       .update(openingDays)
       .set({ status: "closed", closedBy: userId, closedAt: sql`now()` })
       .where(eq(openingDays.id, id));
+  },
+
+  /** What is registered on the day, in the order of REGISTRATIONS; one query. */
+  async registrationsOf(id: number, tx?: Tx): Promise<DayRegistration[]> {
+    const [row] = await exec(tx)
+      .select({
+        revenues: registeredOn(revenues, revenues.openingDayId, id),
+        guest_counts: registeredOn(guestCounts, guestCounts.openingDayId, id),
+        cash_count: registeredOn(cashCounts, cashCounts.openingDayId, id),
+        night_report: registeredOn(nightReports, nightReports.openingDayId, id),
+        expenses: registeredOn(expenses, expenses.openingDayId, id),
+      })
+      .from(openingDays)
+      .where(eq(openingDays.id, id));
+    return row ? REGISTRATIONS.filter((kind) => row[kind]) : [];
+  },
+
+  /**
+   * Deletes the day with its events and lineup (ON DELETE CASCADE). Registrations refer to the
+   * day with ON DELETE RESTRICT, so the database refuses a day that has any.
+   */
+  async delete(id: number, tx?: Tx): Promise<void> {
+    await exec(tx).delete(openingDays).where(eq(openingDays.id, id));
   },
 
   // ---- Events and lineup
