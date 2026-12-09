@@ -3,11 +3,13 @@ import { swaggerUI } from "@hono/swagger-ui";
 import { csrf } from "hono/csrf";
 import { secureHeaders } from "hono/secure-headers";
 import { authRouter } from "./_controllers/auth";
+import { closingRouter } from "./_controllers/closing";
 import { directoryRouter } from "./_controllers/directory";
 import { eventsRouter } from "./_controllers/events";
 import { expenseCategoriesRouter } from "./_controllers/expense-categories";
 import { expensesRouter } from "./_controllers/expenses";
 import { fixedCostsRouter } from "./_controllers/fixed-costs";
+import { historyRouter } from "./_controllers/history";
 import { openingDaysRouter } from "./_controllers/opening-days";
 import { registrationRouter } from "./_controllers/registration";
 import { reportsRouter } from "./_controllers/reports";
@@ -43,11 +45,13 @@ v1.route("/", openingDaysRouter);
 v1.route("/", eventsRouter);
 v1.route("/", directoryRouter);
 v1.route("/", registrationRouter);
+v1.route("/", closingRouter);
 v1.route("/", expensesRouter);
 v1.route("/", expenseCategoriesRouter);
 v1.route("/", fixedCostsRouter);
 v1.route("/", resultsRouter);
 v1.route("/", reportsRouter);
+v1.route("/", historyRouter);
 v1.route("/", usersRouter);
 
 // ---- Documentation, behind login (constitution IV)

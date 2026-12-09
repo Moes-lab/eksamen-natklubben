@@ -5,8 +5,10 @@ import type { MissingItem } from "../errors";
 import { splitEvenly } from "./allocation";
 import {
   REVENUE_SOURCES,
+  costMissingItems,
   guestTotal,
   revenueAmount,
+  revenueMissingItems,
   revenueTotal,
   type GuestCountsLike,
   type RevenueLike,
@@ -107,37 +109,6 @@ export type PeriodTotals = {
   barPerGuestOre: number | null;
 };
 
-const SOURCE_LABELS: Record<RevenueSourceKey, string> = {
-  entrance: "Entré",
-  main_bar: "Indebar",
-  backyard: "Udebar",
-  wardrobe: "Garderobe",
-};
-
-const MONTH_NAMES = [
-  "januar",
-  "februar",
-  "marts",
-  "april",
-  "maj",
-  "juni",
-  "juli",
-  "august",
-  "september",
-  "oktober",
-  "november",
-  "december",
-];
-
-/** "2026-01-03" → "januar 2026" */
-function monthLabel(isoDate: string): string {
-  return `${MONTH_NAMES[Number(isoDate.slice(5, 7)) - 1]} ${isoDate.slice(0, 4)}`;
-}
-
-function lowerFirst(text: string): string {
-  return text.charAt(0).toLocaleLowerCase("da-DK") + text.slice(1);
-}
-
 const sum = (values: readonly number[]) => values.reduce((total, v) => total + v, 0);
 
 /**
@@ -165,33 +136,10 @@ function revenueLines(revenues: readonly RevenueRow[]): RevenueLine[] {
  * (also provisional) and the month's fixed costs (only the full result is missing).
  */
 function missingItems(input: DayResultInput, hasStaffExpense: boolean): MissingItem[] {
-  const items: MissingItem[] = [];
-  for (const source of REVENUE_SOURCES) {
-    const row = input.revenues.find((r) => r.source === source);
-    const label = SOURCE_LABELS[source];
-    if (!row) {
-      items.push({ code: "revenue_not_registered", label: `${label}: ikke registreret`, source, blocksClosing: true });
-    } else if (row.status === "missing") {
-      const reason = row.missingReason?.trim();
-      items.push({
-        code: "revenue_missing",
-        label: reason ? `${label}: mangler (${lowerFirst(reason)})` : `${label}: mangler`,
-        source,
-        blocksClosing: false,
-      });
-    }
-  }
-  if (!hasStaffExpense) {
-    items.push({ code: "no_staff_expense", label: "Personaleudgift: ikke registreret", blocksClosing: false });
-  }
-  if (input.month.totalOre === null) {
-    items.push({
-      code: "fixed_costs_not_registered",
-      label: `Faste udgifter for ${monthLabel(input.date)}: ikke registreret`,
-      blocksClosing: false,
-    });
-  }
-  return items;
+  return [
+    ...revenueMissingItems(input.revenues),
+    ...costMissingItems({ date: input.date, hasStaffExpense, hasFixedCosts: input.month.totalOre !== null }),
+  ];
 }
 
 /** The result of one opening day, computed from the newest figures (research R-13). */

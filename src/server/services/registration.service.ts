@@ -150,9 +150,12 @@ function merge<T extends Record<string, unknown>>(current: T, input: Partial<T>)
   return next;
 }
 
-/** The day for `date`, or 404. Access is checked for `action`. */
+/**
+ * The day for `date`, or 404. Access is checked for `action`. A change locks the day, so it
+ * cannot be closed meanwhile, and a change that waited for a closing sees the closed day.
+ */
 async function dayFor(user: SessionUser, date: string, action: DayAction, tx?: Tx) {
-  const day = await openingDayRepository.findRowByDate(date, tx);
+  const day = await openingDayRepository.findRowByDate(date, tx, action === "read" ? undefined : "share");
   if (!day) throw new NotFoundError(DAY_NOT_FOUND);
   assertDayAccess(user, day, action);
   return day;

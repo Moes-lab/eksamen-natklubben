@@ -212,6 +212,28 @@ export async function deleteExpensesOn(api: APIRequestContext, date: string): Pr
   }
 }
 
+/**
+ * `count` dates in the same month that have no opening day yet (manager). For specs that close
+ * evenings: closing cannot be undone, so a rerun – or the next Playwright project – needs dates
+ * nobody has used. The months (YYYY-MM-01) are tried in order, days 1–28.
+ */
+export async function freeOpeningDates(
+  api: APIRequestContext,
+  months: readonly string[],
+  count: number,
+): Promise<string[]> {
+  for (const month of months) {
+    const response = await api.get("/api/v1/opening-days", {
+      params: { from: openingDate(month, 1), to: openingDate(month, 28), limit: 200 },
+    });
+    await expectOk(response, `Listing opening days in ${month.slice(0, 7)}`);
+    const taken = new Set(((await response.json()) as { items: { date: string }[] }).items.map((d) => d.date));
+    const free = Array.from({ length: 28 }, (_, i) => openingDate(month, i + 1)).filter((d) => !taken.has(d));
+    if (free.length >= count) return free.slice(0, count);
+  }
+  throw new Error(`No month in ${months.join(", ")} has ${count} free dates left`);
+}
+
 /** Reads an opening day, e.g. to check its status after a step in the browser. */
 export async function getOpeningDay(api: APIRequestContext, date: string) {
   const response = await api.get(`/api/v1/opening-days/${date}`);

@@ -115,7 +115,8 @@ async function expenseForChange(user: SessionUser, id: number, tx: Tx) {
   const expense = await expenseRepository.findById(id, tx);
   if (!expense) throw new NotFoundError(EXPENSE_NOT_FOUND);
   if (!mayUseGroup(user, expense.category.group)) throw new ForbiddenError(ARTIST_ONLY);
-  const day = await openingDayRepository.findRowById(expense.openingDayId, tx);
+  // Locked, so the evening is not closed while the expense changes.
+  const day = await openingDayRepository.findRowById(expense.openingDayId, tx, "share");
   if (!day) throw new NotFoundError(DAY_NOT_FOUND);
   // Booker: only planned evenings. Manager: also closed evenings (Å-04).
   assertDayAccess(user, day, "update");
@@ -149,7 +150,7 @@ export const expenseService = {
       const dates = [...new Set(input.dates)].sort();
       const days = [];
       for (const date of dates) {
-        const day = await openingDayRepository.findRowByDate(date, tx);
+        const day = await openingDayRepository.findRowByDate(date, tx, "share");
         if (!day) throw new NotFoundError(`Der er ingen åbningsdag ${date}.`);
         assertDayAccess(user, day, "update");
         days.push(day);

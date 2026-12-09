@@ -1,10 +1,13 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { LockIcon } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { useId } from "react";
 import { OpeningDayForm } from "@/components/forms/opening-day-form";
 import { CashCountSection } from "@/components/registration/cash-count-section";
+import { CompletenessPanel } from "@/components/registration/completeness-panel";
 import { GuestCountsSection } from "@/components/registration/guest-counts-section";
 import { NightReportSection } from "@/components/registration/night-report-section";
 import { RevenueSection } from "@/components/registration/revenue-section";
@@ -13,13 +16,46 @@ import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ApiError, api, unwrap } from "@/lib/api/client";
+import type { components } from "@/lib/api/schema";
 import { useCurrentUser } from "@/lib/api/use-current-user";
+import { formatDate, formatTimestamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-/** 2026-12-05 → 05.12.2026 */
-function formatDate(iso: string): string {
-  const [y, m, d] = iso.split("-");
-  return `${d}.${m}.${y}`;
+type OpeningDay = components["schemas"]["OpeningDay"];
+
+/** Who closed the evening and when; after closing only the manager may correct it (Å-04). */
+function ClosedNotice({ day, isManager }: { day: OpeningDay; isManager: boolean }) {
+  const headingId = useId();
+  const by = day.closedBy ? (day.closedBy.displayName ?? day.closedBy.username) : null;
+  const when = day.closedAt ? ` den ${formatTimestamp(day.closedAt)}` : "";
+  return (
+    <Card role="region" aria-labelledby={headingId}>
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2">
+          <LockIcon aria-hidden className="size-4 shrink-0" />
+          <h2 id={headingId}>Aftenen er afsluttet</h2>
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <p>{by ? `Afsluttet af ${by}${when}.` : `Afsluttet${when}.`}</p>
+        {isManager ? (
+          <>
+            <p className="text-muted-foreground">
+              Som manager kan du stadig rette tallene. Hver rettelse står i historikken med navn og tidspunkt.
+            </p>
+            <Link
+              href={`/aftener/${day.date}/historik`}
+              className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 sm:justify-self-start")}
+            >
+              Se historik
+            </Link>
+          </>
+        ) : (
+          <p>Kun en manager kan rette tallene nu.</p>
+        )}
+      </CardContent>
+    </Card>
+  );
 }
 
 export default function RegistrationPage() {
@@ -28,13 +64,15 @@ export default function RegistrationPage() {
   const day = useQuery({
     queryKey: ["opening-day", dato],
     queryFn: () => unwrap(api.GET("/opening-days/{date}", { params: { path: { date: dato } } })),
-    retry: (count, error) => !(error instanceof ApiError && error.status === 404) && count < 2,
   });
 
   if (user?.role === "booker") return <Forbidden />;
   if (day.isPending) return <Loading />;
 
-  if (day.isError) {
+  // A refetch that fails keeps the evening on screen, unless access is gone: a shift manager
+  // reading a closed evening gets 403 with the reason, which is shown instead.
+  const lostAccess = day.error instanceof ApiError && day.error.status === 403;
+  if (!day.data || lostAccess) {
     if (day.error instanceof ApiError && day.error.status === 404) {
       return (
         <div className="grid gap-4">
@@ -54,24 +92,33 @@ export default function RegistrationPage() {
   }
 
   const d = day.data;
+  const closed = d.status === "closed";
+  const isManager = user?.role === "manager";
+  // Closed evenings are read-only for everyone but the manager (Å-04).
+  const editable = !closed || isManager;
+
   return (
     <div className="grid gap-4">
       <header className="flex flex-wrap items-center gap-2">
         <h1 className="text-2xl font-semibold">Registrering {formatDate(d.date)}</h1>
-        <Badge variant={d.status === "closed" ? "secondary" : "outline"}>
-          {d.status === "closed" ? "Afsluttet" : "Planlagt"}
-        </Badge>
-        <Link
-          href={`/aftener/${d.date}`}
-          className={cn(buttonVariants({ variant: "ghost" }), "h-11 ml-auto")}
-        >
-          Til aftenens side
-        </Link>
+        <Badge variant={closed ? "secondary" : "outline"}>{closed ? "Afsluttet" : "Planlagt"}</Badge>
+        {/* A shift manager cannot open a closed evening at all, so no link to a refusal. */}
+        {editable ? (
+          <Link href={`/aftener/${d.date}`} className={cn(buttonVariants({ variant: "ghost" }), "h-11 ml-auto")}>
+            Til aftenens side
+          </Link>
+        ) : null}
       </header>
-      <RevenueSection date={d.date} />
-      <GuestCountsSection date={d.date} />
-      <CashCountSection date={d.date} />
-      <NightReportSection date={d.date} events={d.events} />
+      {closed ? <ClosedNotice day={d} isManager={isManager} /> : null}
+      {editable ? (
+        <>
+          <RevenueSection date={d.date} />
+          <GuestCountsSection date={d.date} />
+          <CashCountSection date={d.date} />
+          <NightReportSection date={d.date} events={d.events} />
+        </>
+      ) : null}
+      {closed ? null : <CompletenessPanel date={d.date} />}
     </div>
   );
 }

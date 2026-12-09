@@ -469,7 +469,7 @@ export interface paths {
         put?: never;
         /**
          * Afslut aftenen
-         * @description Kræver komplet registrering (se data-model.md, Tilstande). Svarer 409 med listen "missing", hvis noget mangler, eller hvis aftenen allerede er afsluttet.
+         * @description Kræver komplet registrering (se data-model.md, Tilstande). Svarer 409 med listen "missing", hvis noget mangler, og 409 uden liste, hvis aftenen allerede er afsluttet.
          */
         post: operations["closeOpeningDay"];
         delete?: never;
@@ -1371,21 +1371,35 @@ export interface components {
         GoalList: {
             goals: components["schemas"]["Goal"][];
         };
+        /** @description Én historikpost med de rå værdier og den samme post i ord (subject, fieldLabel, oldText, newText), formateret på dansk med beløb i kroner. */
         HistoryEntry: {
             id: number;
             occurredAt: components["schemas"]["Timestamp"];
+            /** @description null = systemet. */
             user: components["schemas"]["UserRef"] | null;
             /** @enum {string} */
             action: "create" | "update" | "delete" | "close";
             /** @example revenue */
             entityType: string;
             entityId: string;
+            /** @description Aftenen, posten hører til. null for faste udgifter. */
+            openingDayDate: components["schemas"]["IsoDate"] | null;
+            /** @description Måneden, hvis ændringen påvirker andelen af faste udgifter (FR-037). */
+            affectsMonth: components["schemas"]["YearMonth"] | null;
             /** @example amountOre */
             field: string | null;
             /** @description Gammel værdi (JSON). null ved oprettelse. */
             oldValue: unknown;
             /** @description Ny værdi (JSON). null ved sletning. */
             newValue: unknown;
+            /** @example Garderobe */
+            subject: string;
+            /** @example Beløb */
+            fieldLabel: string | null;
+            /** @example 5.940,00 kr. */
+            oldText: string | null;
+            /** @example 6.000,00 kr. */
+            newText: string | null;
         };
         HistoryList: {
             items: components["schemas"]["HistoryEntry"][];
@@ -2964,6 +2978,7 @@ export interface operations {
             };
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            422: components["responses"]["ValidationError"];
         };
     };
 }

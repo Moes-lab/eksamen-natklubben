@@ -1,3 +1,5 @@
+import { BUSINESS_TIME_ZONE } from "./driftsdato";
+
 // Danish display formats shared by the result panel, the dashboard and the fixed costs.
 // Amounts are formatted by money.ts; this file covers dates, counts and labels.
 
@@ -65,6 +67,22 @@ export function capitalize(text: string): string {
 export function formatMonth(yearMonth: string): string {
   const [y, m] = yearMonth.split("-");
   return `${MONTHS[Number(m) - 1] ?? m} ${y}`;
+}
+
+const timestampFormat = new Intl.DateTimeFormat("da-DK", {
+  timeZone: BUSINESS_TIME_ZONE,
+  day: "2-digit",
+  month: "2-digit",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** A point in time in Danish time: 2026-12-09T13:03:00Z → "09.12.2026 kl. 14.03" */
+export function formatTimestamp(value: string | Date): string {
+  const parts = Object.fromEntries(timestampFormat.formatToParts(new Date(value)).map((p) => [p.type, p.value]));
+  return `${parts.day}.${parts.month}.${parts.year} kl. ${parts.hour}.${parts.minute}`;
 }
 
 const countFormat = new Intl.NumberFormat("da-DK");

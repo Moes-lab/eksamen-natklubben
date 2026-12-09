@@ -19,11 +19,12 @@ export function EmptyList({ children = "Ingen resultater." }: { children?: React
   return <p className="p-6 text-center text-muted-foreground">{children}</p>;
 }
 
-export function Forbidden() {
+/** No access. `message` says why, e.g. the server's reason for a 403. */
+export function Forbidden({ message = "Din rolle har ikke adgang til denne side." }: { message?: string }) {
   return (
     <Alert variant="destructive">
       <AlertTitle>Ingen adgang</AlertTitle>
-      <AlertDescription>Din rolle har ikke adgang til denne side.</AlertDescription>
+      <AlertDescription>{message}</AlertDescription>
     </Alert>
   );
 }
@@ -46,7 +47,8 @@ export function Unavailable({ onRetry }: { onRetry?: () => void }) {
 /** Picks the right message for a failed request: 403, 503 or the server's own title. */
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (error instanceof ApiError) {
-    if (error.status === 403) return <Forbidden />;
+    // The server says why, e.g. "Aftenen er afsluttet. Kun en manager kan ændre den."
+    if (error.status === 403) return <Forbidden message={error.title || undefined} />;
     if (error.status === 503) return <Unavailable onRetry={onRetry} />;
   }
   const title =

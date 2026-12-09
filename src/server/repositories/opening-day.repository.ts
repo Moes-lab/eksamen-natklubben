@@ -37,7 +37,12 @@ export type EventData = {
 /** An opening day with events, lineup and the registration data used for the summary. */
 export type OpeningDayDetails = OpeningDayRow & {
   events: EventData[];
-  revenues: { source: RevenueSource; status: RevenueStatus; amountOre: number | null }[];
+  revenues: {
+    source: RevenueSource;
+    status: RevenueStatus;
+    amountOre: number | null;
+    missingReason: string | null;
+  }[];
   guestCounts: {
     paying: number | null;
     guestList: number | null;
@@ -93,6 +98,15 @@ export type NewEvent = {
 };
 export type EventChanges = Partial<NewEvent>;
 
+/**
+ * A row lock until the transaction ends: "update" when the caller changes the day itself
+ * (closing it, or its fields), "share" when the caller changes something that belongs to the
+ * day and needs the day to stay as it is meanwhile (e.g. not be closed).
+ */
+export type RowLock = "update" | "share";
+
+const LOCK_STRENGTH = { update: "no key update", share: "share" } as const;
+
 const T = true as const;
 const userRef = { columns: { id: T, username: T, displayName: T } };
 
@@ -108,7 +122,7 @@ const withDetails = {
       },
     },
   },
-  revenues: { columns: { source: T, status: T, amountOre: T } },
+  revenues: { columns: { source: T, status: T, amountOre: T, missingReason: T } },
   guestCounts: {
     columns: { paying: T, guestList: T, regularPlusOne: T, companions: T },
   },
@@ -204,18 +218,16 @@ export const openingDayRepository = {
     return row ? toDetails(row) : undefined;
   },
 
-  /** Plain row, e.g. for scope checks. */
-  async findRowByDate(date: string, tx?: Tx): Promise<OpeningDayRow | undefined> {
-    const [row] = await exec(tx)
-      .select()
-      .from(openingDays)
-      .where(eq(openingDays.date, date))
-      .limit(1);
+  /** Plain row, e.g. for scope checks; with `lock` inside a transaction (see RowLock). */
+  async findRowByDate(date: string, tx?: Tx, lock?: RowLock): Promise<OpeningDayRow | undefined> {
+    const query = exec(tx).select().from(openingDays).where(eq(openingDays.date, date)).limit(1);
+    const [row] = await (lock ? query.for(LOCK_STRENGTH[lock]) : query);
     return row;
   },
 
-  async findRowById(id: number, tx?: Tx): Promise<OpeningDayRow | undefined> {
-    const [row] = await exec(tx).select().from(openingDays).where(eq(openingDays.id, id)).limit(1);
+  async findRowById(id: number, tx?: Tx, lock?: RowLock): Promise<OpeningDayRow | undefined> {
+    const query = exec(tx).select().from(openingDays).where(eq(openingDays.id, id)).limit(1);
+    const [row] = await (lock ? query.for(LOCK_STRENGTH[lock]) : query);
     return row;
   },
 
@@ -276,6 +288,14 @@ export const openingDayRepository = {
       .where(eq(openingDays.id, id))
       .returning();
     return row;
+  },
+
+  /** Closes the day (FR-010) with who and when; now() is the time of the transaction. */
+  async close(id: number, userId: number, tx?: Tx): Promise<void> {
+    await exec(tx)
+      .update(openingDays)
+      .set({ status: "closed", closedBy: userId, closedAt: sql`now()` })
+      .where(eq(openingDays.id, id));
   },
 
   // ---- Events and lineup
