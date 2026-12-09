@@ -30,6 +30,7 @@ import { fieldErrors, saveErrorMessage } from "@/lib/api/field-errors";
 import type { components } from "@/lib/api/schema";
 import { useCurrentUser } from "@/lib/api/use-current-user";
 import { addDays, isoWeekday } from "@/lib/driftsdato";
+import { EXPENSE_GROUP_LABELS } from "@/lib/format";
 import { formatOre } from "@/lib/money";
 import { cn } from "@/lib/utils";
 
@@ -38,15 +39,7 @@ import { cn } from "@/lib/utils";
 
 type Expense = components["schemas"]["Expense"];
 type ExpenseCategory = components["schemas"]["ExpenseCategory"];
-type ExpenseGroup = components["schemas"]["ExpenseGroup"];
 
-const GROUP_LABELS: Record<ExpenseGroup, string> = {
-  artist: "Artist",
-  staff: "Personale",
-  bar: "Bar",
-  other: "Øvrige",
-  fixed: "Faste udgifter",
-};
 const WEEKDAYS = ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"];
 /** At most 7 evenings in all (FR-012, Å-08): this one and 6 others. */
 const MAX_OTHER_EVENINGS = 6;
@@ -157,7 +150,9 @@ function ExpenseList({ date, role, readOnly }: { date: string; role: Role; readO
               <div className="flex items-baseline justify-between gap-2">
                 <h3 className="font-medium">
                   {category.name}{" "}
-                  <span className="text-sm font-normal text-muted-foreground">({GROUP_LABELS[category.group]})</span>
+                  <span className="text-sm font-normal text-muted-foreground">
+                    ({EXPENSE_GROUP_LABELS[category.group]})
+                  </span>
                 </h3>
                 <Money ore={sumOre} className="font-medium" />
               </div>
@@ -309,7 +304,7 @@ function CategorySelect({
       >
         <option value="">Vælg kategori</option>
         {groups.map((group) => (
-          <optgroup key={group} label={GROUP_LABELS[group]}>
+          <optgroup key={group} label={EXPENSE_GROUP_LABELS[group]}>
             {usable
               .filter((c) => c.group === group)
               .map((c) => (

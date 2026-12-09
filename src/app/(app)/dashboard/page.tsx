@@ -1,7 +1,9 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { DownloadIcon } from "lucide-react";
 import { Suspense, useEffect, useState } from "react";
+import { toast } from "sonner";
 import { KpiCards } from "@/components/charts/kpi-cards";
 import { ResultLine } from "@/components/charts/result-line";
 import { RevenueExpenseBar } from "@/components/charts/revenue-expense-bar";
@@ -9,19 +11,21 @@ import { DayTable } from "@/components/day-table";
 import { useUrlParams } from "@/components/filters";
 import { NativeSelect } from "@/components/forms/native-select";
 import { EmptyList, Forbidden, Loading, ReportError } from "@/components/states";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { api, unwrap } from "@/lib/api/client";
+import { api, ApiError, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
 import { useCurrentUser } from "@/lib/api/use-current-user";
 import { driftsdato } from "@/lib/driftsdato";
-import { EVENT_TYPE_LABELS, formatDate } from "@/lib/format";
+import { EVENT_TYPE_LABELS, capitalize, formatDate, formatMonth } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 // The management dashboard (US-03, US-11, FR-021, FR-022): KPI cards, charts and the table of
 // opening days – all from one call to GET /reports/period (research R-12), so they always
-// show the same numbers. The filters live in the URL, so a view can be bookmarked.
+// show the same numbers. The filters live in the URL, so a view can be bookmarked. A month's
+// figures can be exported for the accounts (US-10, FR-033).
 
 type EventType = components["schemas"]["EventType"];
 type FilterKey = "from" | "to" | "eventType" | "organizerId" | "q" | "excludeSpecial";
@@ -37,7 +41,10 @@ type Filters = {
 };
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const YEAR_MONTH = /^\d{4}-\d{2}$/;
 const EVENT_TYPES = Object.keys(EVENT_TYPE_LABELS) as EventType[];
+/** How long the file's object URL lives: long enough for the browser to start the download. */
+const DOWNLOAD_URL_LIFETIME_MS = 40_000;
 /** Search on the event name when the typing pauses this long. */
 const SEARCH_DELAY_MS = 300;
 
@@ -114,11 +121,15 @@ function Dashboard() {
 
   return (
     <div className="grid gap-4">
-      <header className="grid gap-1">
-        <h1 className="text-2xl font-semibold">Dashboard</h1>
-        <p className="text-muted-foreground">
-          {formatDate(filters.from)} – {formatDate(filters.to)}
-        </p>
+      <header className="flex flex-wrap items-end justify-between gap-3">
+        <div className="grid gap-1">
+          <h1 className="text-2xl font-semibold">Dashboard</h1>
+          <p className="text-muted-foreground">
+            {formatDate(filters.from)} – {formatDate(filters.to)}
+          </p>
+        </div>
+        {/* Starts at the period's month; a new period starts it again. */}
+        <MonthExport key={filters.from.slice(0, 7)} initialMonth={filters.from.slice(0, 7)} />
       </header>
 
       <FilterBar filters={filters} onChange={setParams} />
@@ -174,6 +185,70 @@ function Dashboard() {
         </div>
       )}
     </div>
+  );
+}
+
+// ---- Export of a month (US-10, FR-033)
+
+function exportErrorMessage(error: unknown): string {
+  if (!(error instanceof ApiError)) return "Kunne ikke hente udtrækket. Tjek forbindelsen og prøv igen.";
+  return error.errors[0]?.message ?? error.title;
+}
+
+/**
+ * Downloads the month as natklubben-YYYY-MM.csv: one line per opening day and a total line that
+ * matches the dashboard's totals for the month. The server builds the file.
+ */
+function MonthExport({ initialMonth }: { initialMonth: string }) {
+  const [month, setMonth] = useState(initialMonth);
+  const download = useMutation({
+    mutationFn: async (yearMonth: string) => {
+      const file = await unwrap(
+        api.GET("/reports/monthly-export", { params: { query: { month: yearMonth } }, parseAs: "blob" }),
+      );
+      return { file, yearMonth };
+    },
+    onSuccess: ({ file, yearMonth }) => {
+      const url = URL.createObjectURL(file);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `natklubben-${yearMonth}.csv`;
+      document.body.append(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), DOWNLOAD_URL_LIFETIME_MS);
+      toast.success(`${capitalize(formatMonth(yearMonth))} er hentet som ${link.download}.`);
+    },
+    onError: (error) => toast.error(exportErrorMessage(error)),
+  });
+
+  return (
+    <form
+      aria-label="Eksportér måned"
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        download.mutate(month);
+      }}
+    >
+      <div className="grid gap-1.5">
+        <Label htmlFor="export-month">Måned</Label>
+        <Input
+          id="export-month"
+          type="month"
+          required
+          className="h-11 text-base"
+          value={month}
+          // A cleared field keeps the month it had; only a whole month changes it.
+          onChange={(e) => {
+            if (YEAR_MONTH.test(e.target.value)) setMonth(e.target.value);
+          }}
+        />
+      </div>
+      <Button type="submit" variant="outline" className="h-11" disabled={download.isPending}>
+        <DownloadIcon aria-hidden /> {download.isPending ? "Henter…" : "Eksportér måned"}
+      </Button>
+    </form>
   );
 }
 

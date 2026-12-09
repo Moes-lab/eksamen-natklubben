@@ -338,21 +338,21 @@ barens resultat (US-08, US-09, US-10, US-13).
 
 ### Tests for User Story 8
 
-- [ ] T134 [P] [US8] Integration test i tests/integration/categories.test.ts: en ny kategori kan bruges med det samme; `deleteExpenseCategory` for en brugt eller seedet kategori giver 409 "Kategorien er brugt og kan kun skjules"; en skjult kategori kan ikke vælges til nye udgifter, og gamle udgifter beholder den
-- [ ] T135 [P] [US8] Integration test i tests/integration/goals.test.ts: `replaceGoals` og `listGoals`; `getPeriodReport` sætter `belowGoal` og `getResult` `goals` kun, når der er mål (quickstart V11: 520 betalende under målet 550); en tom liste fjerner alle mål
-- [ ] T136 [P] [US8] Integration test i tests/integration/export.test.ts: `exportMonth` giver UTF-8 med BOM, semikolon, decimalkomma, én linje pr. åbningsdag og en totallinje med kolonnerne fra kontrakten, `Content-Disposition` med natklubben-2026-01.csv, og totallinjen svarer til `getPeriodReport` for måneden
-- [ ] T137 [P] [US8] Integration test i tests/integration/bar-result.test.ts: barens resultat 47.910,25 for aftenen med 15.000,00 i gruppen `bar` (quickstart V11), og uden barudgifter er `barResultOre` null (FR-034)
+- [X] T134 [P] [US8] Integration test i tests/integration/categories.test.ts: en ny kategori kan bruges med det samme; `deleteExpenseCategory` for en brugt eller seedet kategori giver 409 "Kategorien er brugt og kan kun skjules"; en skjult kategori kan ikke vælges til nye udgifter, og gamle udgifter beholder den
+- [X] T135 [P] [US8] Integration test i tests/integration/goals.test.ts: `replaceGoals` og `listGoals`; `getPeriodReport` sætter `belowGoal` og `getResult` `goals` kun, når der er mål (quickstart V11: 520 betalende under målet 550); en tom liste fjerner alle mål
+- [X] T136 [P] [US8] Integration test i tests/integration/export.test.ts: `exportMonth` giver UTF-8 med BOM, semikolon, decimalkomma, én linje pr. åbningsdag og en totallinje med kolonnerne fra kontrakten, `Content-Disposition` med natklubben-2026-01.csv, og totallinjen svarer til `getPeriodReport` for måneden
+- [X] T137 [P] [US8] Integration test i tests/integration/bar-result.test.ts: barens resultat 47.910,25 for aftenen med 15.000,00 i gruppen `bar` (quickstart V11), og uden barudgifter er `barResultOre` null (FR-034)
 
 ### Implementation for User Story 8
 
-- [ ] T138 [US8] Udvid src/server/repositories/expense-category.repository.ts, opret src/server/services/expense-category.service.ts (opret, omdøb, skjul og slet kun ubrugte og ikke-seedede, ellers ConflictError, med historik) og tilføj `createExpenseCategory`, `updateExpenseCategory` og `deleteExpenseCategory` i src/app/api/[[...route]]/_controllers/expense-categories.ts (data-model.md: expense_categories.name, expense_categories.is_hidden, expense_categories.is_system)
-- [ ] T139 [US8] Opret src/server/db/schema/goals.ts med tabellen goals (data-model.md: goals.id, goals.weekday, goals.metric, goals.target, goals.updated_by, goals.created_at, goals.updated_at), eksportér den i src/server/db/schema/index.ts og generér drizzle/0002_maal.sql med `npm run db:generate -- --name maal`
-- [ ] T140 [US8] Opret src/server/repositories/goal.repository.ts, src/server/services/goal.service.ts (list og erstat alle i én transaktion med historik) og src/app/api/[[...route]]/_controllers/goals.ts med `listGoals` og `replaceGoals`
-- [ ] T141 [US8] Udfyld `belowGoal` i `getPeriodReport` og `goals` i `getResult` ud fra målene i src/server/services/calc/result.ts og src/server/services/result.service.ts (data-model.md: goals.weekday, goals.metric, goals.target)
-- [ ] T142 [US8] Beregn `barExpensesOre` og `barResultOre` i src/server/services/calc/result.ts efter data-model.md, Beregnede værdier (Barens resultat), og vis barens resultat eller "Barudgifter mangler" i src/components/day/result-panel.tsx (FR-034)
-- [ ] T143 [US8] Opret src/server/services/export.service.ts (CSV-rækker og totallinje via `computePeriodTotals`, UTF-8 med BOM, semikolon, decimalkomma og én kolonne pr. udgiftskategori) og tilføj `exportMonth` i src/app/api/[[...route]]/_controllers/reports.ts
-- [ ] T144 [P] [US8] Opret src/app/(app)/indstillinger/kategorier/page.tsx (opret, omdøb, skjul, vis og slet ubrugte) og src/app/(app)/indstillinger/maal/page.tsx (mål pr. ugedag for betalende gæster, dækningsbidrag og fuldt resultat)
-- [ ] T145 [US8] Vis "under mål" i src/components/day-table.tsx og tilføj knappen "Eksportér måned" i src/app/(app)/dashboard/page.tsx
+- [X] T138 [US8] Udvid src/server/repositories/expense-category.repository.ts, opret src/server/services/expense-category.service.ts (opret, omdøb, skjul og slet kun ubrugte og ikke-seedede, ellers ConflictError, med historik) og tilføj `createExpenseCategory`, `updateExpenseCategory` og `deleteExpenseCategory` i src/app/api/[[...route]]/_controllers/expense-categories.ts (data-model.md: expense_categories.name, expense_categories.is_hidden, expense_categories.is_system)
+- [X] T139 [US8] Opret src/server/db/schema/goals.ts med tabellen goals (data-model.md: goals.id, goals.weekday, goals.metric, goals.target, goals.updated_by, goals.created_at, goals.updated_at), eksportér den i src/server/db/schema/index.ts og generér drizzle/0002_maal.sql med `npm run db:generate -- --name maal`
+- [X] T140 [US8] Opret src/server/repositories/goal.repository.ts, src/server/services/goal.service.ts (list og erstat alle i én transaktion med historik) og src/app/api/[[...route]]/_controllers/goals.ts med `listGoals` og `replaceGoals`
+- [X] T141 [US8] Udfyld `belowGoal` i `getPeriodReport` og `goals` i `getResult` ud fra målene i src/server/services/calc/result.ts og src/server/services/result.service.ts (data-model.md: goals.weekday, goals.metric, goals.target)
+- [X] T142 [US8] Beregn `barExpensesOre` og `barResultOre` i src/server/services/calc/result.ts efter data-model.md, Beregnede værdier (Barens resultat), og vis barens resultat eller "Barudgifter mangler" i src/components/day/result-panel.tsx (FR-034)
+- [X] T143 [US8] Opret src/server/services/export.service.ts (CSV-rækker og totallinje via `computePeriodTotals`, UTF-8 med BOM, semikolon, decimalkomma og én kolonne pr. udgiftskategori) og tilføj `exportMonth` i src/app/api/[[...route]]/_controllers/reports.ts
+- [X] T144 [P] [US8] Opret src/app/(app)/indstillinger/kategorier/page.tsx (opret, omdøb, skjul, vis og slet ubrugte) og src/app/(app)/indstillinger/maal/page.tsx (mål pr. ugedag for betalende gæster, dækningsbidrag og fuldt resultat)
+- [X] T145 [US8] Vis "under mål" i src/components/day-table.tsx og tilføj knappen "Eksportér måned" i src/app/(app)/dashboard/page.tsx
 
 **Checkpoint**: quickstart V11 består, og T134–T137 er grønne.
 

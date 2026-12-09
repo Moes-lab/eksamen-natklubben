@@ -87,7 +87,8 @@ function auditValues(e: ExpenseData) {
  * may use its group (else 403), it is not `fixed` and not hidden (else 422, FR-014).
  */
 async function assertUsableCategory(user: SessionUser, categoryId: number, tx: Tx) {
-  const category = await expenseCategoryRepository.findById(categoryId, tx);
+  // Locked "use", so the category is not deleted while the expense is saved.
+  const category = await expenseCategoryRepository.findById(categoryId, tx, "use");
   if (!category) {
     throw new ValidationError([{ path: "categoryId", message: "Kategorien findes ikke." }]);
   }

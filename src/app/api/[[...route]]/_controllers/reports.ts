@@ -1,7 +1,10 @@
+import { z } from "@hono/zod-openapi";
 import { compareService } from "@/server/services/compare.service";
-import { defineRoute } from "../_middleware/define-route";
+import { exportService } from "@/server/services/export.service";
+import { currentUser, defineRoute } from "../_middleware/define-route";
 import { createRouter } from "../_middleware/router";
 import { responses } from "../_schemas/common";
+import { MonthQuery } from "../_schemas/fixed-costs";
 import {
   BeforeAfterQuery,
   BeforeAfterReport,
@@ -12,7 +15,8 @@ import {
 
 // Comparisons of evenings: side by side (US-24, FR-026), before and after a change (US-04,
 // FR-027) and the basis for staffing (US-12, FR-029), optionally without evenings with special
-// conditions (FR-028). The period report is in results.ts.
+// conditions (FR-028), and the month's figures as a CSV file (US-10, FR-033). The period
+// report is in results.ts.
 
 const tags = ["Resultater og rapporter"];
 const json = <T>(schema: T) => ({ "application/json": { schema } });
@@ -76,6 +80,38 @@ const getStaffingReport = defineRoute(
   },
 );
 
+const exportMonth = defineRoute(
+  { roles: ["manager"] },
+  {
+    method: "get",
+    path: "/reports/monthly-export",
+    operationId: "exportMonth",
+    tags,
+    summary: "Månedens tal som CSV til månedsregnskabet",
+    description:
+      "UTF-8 med BOM og semikolon som skilletegn, så filen åbner korrekt i dansk Excel. Én linje " +
+      "pr. åbningsdag og en totallinje. Beløb i kroner med komma (fx 26050,00). Kolonner: dato; " +
+      "ugedag; events; entré; indebar; udebar; garderobe; omsætning i alt; én kolonne pr. " +
+      "udgiftskategori; aftenens udgifter; dækningsbidrag; andel faste udgifter; fuldt resultat.",
+    "x-requirements": ["US-10", "FR-033"],
+    request: { query: MonthQuery },
+    responses: {
+      200: {
+        description: "CSV-fil.",
+        headers: {
+          "Content-Disposition": {
+            description: 'attachment; filename="natklubben-2026-01.csv"',
+            schema: { type: "string" },
+          },
+        },
+        content: { "text/csv": { schema: z.string() } },
+      },
+      403: responses[403],
+      422: responses[422],
+    },
+  },
+);
+
 export const reportsRouter = createRouter()
   .openapi(compareNights, async (c) => {
     return c.json(await compareService.compareNights(c.req.valid("query")), 200);
@@ -85,4 +121,13 @@ export const reportsRouter = createRouter()
   })
   .openapi(getStaffingReport, async (c) => {
     return c.json(await compareService.getStaffingReport(c.req.valid("query")), 200);
+  })
+  .openapi(exportMonth, async (c) => {
+    const { month } = c.req.valid("query");
+    const file = await exportService.monthlyCsv(currentUser(c), month);
+    return c.body(file.content, 200, {
+      "Content-Type": "text/csv; charset=utf-8",
+      "Content-Disposition": `attachment; filename="${file.filename}"`,
+      "Cache-Control": "no-store",
+    });
   });

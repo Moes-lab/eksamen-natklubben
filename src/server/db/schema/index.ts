@@ -7,4 +7,5 @@ export * from "./audit";
 export * from "./opening-days";
 export * from "./registration";
 export * from "./expenses";
+export * from "./goals";
 export * from "./relations";

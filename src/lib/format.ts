@@ -41,6 +41,22 @@ export const DJ_ORIGIN_LABELS = {
   international: "International",
 } as const;
 
+/** data-model.md, expense_categories.group */
+export const EXPENSE_GROUP_LABELS = {
+  artist: "Artist",
+  staff: "Personale",
+  bar: "Bar",
+  other: "Øvrige",
+  fixed: "Faste udgifter",
+} as const;
+
+/** data-model.md, goals.metric – lower case, so it also fits inside a sentence */
+export const GOAL_METRIC_LABELS = {
+  paying_guests: "betalende gæster",
+  contribution: "dækningsbidrag",
+  full_result: "fuldt resultat",
+} as const;
+
 /** 2026-12-05 → 05.12.2026 */
 export function formatDate(iso: string): string {
   const [y, m, d] = iso.split("-");

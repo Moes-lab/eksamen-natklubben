@@ -66,7 +66,8 @@ function assertManager(user: SessionUser) {
 
 /** The category exists, is in the group `fixed` and is not hidden (FR-014, FR-037). */
 async function assertFixedCategory(categoryId: number, tx: Tx) {
-  const category = await expenseCategoryRepository.findById(categoryId, tx);
+  // Locked "use", so the category is not deleted while the fixed cost is saved.
+  const category = await expenseCategoryRepository.findById(categoryId, tx, "use");
   if (!category) {
     throw new ValidationError([{ path: "categoryId", message: "Kategorien findes ikke." }]);
   }

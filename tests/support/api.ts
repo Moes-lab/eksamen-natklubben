@@ -114,7 +114,7 @@ export async function resetDb(): Promise<void> {
   await db.execute(sql`
     TRUNCATE TABLE
       audit_log, sessions, event_djs, events, djs, organizers, revenues, guest_counts,
-      cash_counts, night_reports, expenses, fixed_costs, opening_days, expense_categories, users
+      cash_counts, night_reports, expenses, fixed_costs, opening_days, expense_categories, goals, users
     RESTART IDENTITY CASCADE
   `);
   await seed(db);

@@ -9,6 +9,7 @@ import { eventsRouter } from "./_controllers/events";
 import { expenseCategoriesRouter } from "./_controllers/expense-categories";
 import { expensesRouter } from "./_controllers/expenses";
 import { fixedCostsRouter } from "./_controllers/fixed-costs";
+import { goalsRouter } from "./_controllers/goals";
 import { historyRouter } from "./_controllers/history";
 import { openingDaysRouter } from "./_controllers/opening-days";
 import { registrationRouter } from "./_controllers/registration";
@@ -51,6 +52,7 @@ v1.route("/", expenseCategoriesRouter);
 v1.route("/", fixedCostsRouter);
 v1.route("/", resultsRouter);
 v1.route("/", reportsRouter);
+v1.route("/", goalsRouter);
 v1.route("/", historyRouter);
 v1.route("/", usersRouter);
 
