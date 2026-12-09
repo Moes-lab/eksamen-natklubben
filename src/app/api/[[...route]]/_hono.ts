@@ -70,7 +70,16 @@ v1.get("/docs", requireAuth, swaggerUI({ url: "/api/v1/openapi.json", title: "Na
 export const app = new OpenAPIHono<AppEnv>({ defaultHook }).basePath("/api");
 
 app.use("*", secureHeaders());
-app.use("*", csrf());
+// Hono's csrf() compares Origin with the origin of the request URL by default. Next's
+// standalone server builds that URL from HOSTNAME (0.0.0.0 in the Docker image), so a
+// request from http://localhost:3000 without Sec-Fetch-Site (e.g. a DELETE from the E2E
+// API helper or an older browser) was refused with 403. APP_ORIGIN names the origin(s)
+// users reach the app on, comma separated; without it the default check applies.
+const allowedOrigins = (process.env.APP_ORIGIN ?? "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter((origin) => origin.length > 0);
+app.use("*", csrf(allowedOrigins.length > 0 ? { origin: allowedOrigins } : undefined));
 app.use("*", sessionMiddleware);
 app.onError(onError);
 app.notFound(notFound);

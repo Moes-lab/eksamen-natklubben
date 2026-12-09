@@ -9,6 +9,7 @@ services:
       INITIAL_MANAGER_USERNAME: ${INITIAL_MANAGER_USERNAME:?}
       INITIAL_MANAGER_PASSWORD: ${INITIAL_MANAGER_PASSWORD:?}
       TZ: ${TZ:?}
+      APP_ORIGIN: ${APP_ORIGIN:?}
     ports:
       - "${APP_PORT:?}:3000"
     depends_on:

@@ -42,6 +42,7 @@ Udfyld `.env`. Alle variabler er påkrævede, og compose stopper med en fejl, hv
 | `INITIAL_MANAGER_PASSWORD` | 12–128 tegn | Skal skiftes ved første login |
 | `TZ` | `Europe/Copenhagen` | Tidszone for logs |
 | `APP_PORT` | `3000` | Port på værtsmaskinen |
+| `APP_ORIGIN` | `http://localhost:3000` | Adressen brugerne åbner appen på; CSRF-tjekket godtager kun denne Origin (flere adskilles med komma). `https://…` i drift |
 
 Kontrollér, at `.env` ikke kan komme i git: `git check-ignore .env` skal udskrive `.env`.
 
@@ -392,6 +393,7 @@ Resultaterne gemmes i `test-results/` (JUnit-XML og Playwright-rapport) som doku
 - [ ] Alle acceptkriterier for P1 er testet og bestået, og der er 0 åbne fejl (SC-010).
 - [ ] OWASP Top 10-gennemgangen er dokumenteret i `docs/security-review.md` med 0 åbne fund.
 - [ ] `COOKIE_SECURE=true`, og appen kører bag en HTTPS-reverse proxy.
+- [ ] `APP_ORIGIN` er sat til den offentlige `https://`-adresse.
 - [ ] `git check-ignore .env` udskriver `.env`, og der er ingen hemmeligheder i `docker-compose.yml`
       eller i git-historikken.
 - [ ] Gendannelse fra backup er afprøvet (V13), og datoen er noteret.
