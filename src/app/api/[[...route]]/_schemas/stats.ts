@@ -1,10 +1,12 @@
 import { z } from "@hono/zod-openapi";
-import { BooleanQuery, Id, IsoDate, NullableAmountOre, SpecialCondition, Weekday } from "./common";
+import { AmountOre, BooleanQuery, Id, IsoDate, NullableAmountOre, SpecialCondition, Weekday } from "./common";
 import { DjRef } from "./expenses";
 import { EventBrief, OrganizerRef } from "./results";
 
-// Key figures for organizers and DJs (US-23, FR-025) and evenings side by side (US-24,
-// FR-026, FR-028) – contracts/openapi.yaml, StatsNight, EntityStats and CompareReport.
+// Key figures for organizers and DJs (US-23, FR-025), evenings side by side (US-24, FR-026),
+// before and after a change (US-04, FR-027) and the basis for staffing (US-12, FR-029), all
+// optionally without special conditions (FR-028) – contracts/openapi.yaml, StatsNight,
+// EntityStats, CompareReport, BeforeAfterReport and StaffingReport.
 
 const AverageGuests = z.number().nullable().openapi({ description: "Én decimal." });
 
@@ -57,6 +59,54 @@ export const CompareReport = z
   })
   .openapi("CompareReport");
 
+export const PeriodStats = z
+  .object({
+    from: IsoDate,
+    to: IsoDate,
+    nightCount: z.number().int().min(0),
+    avgPayingGuests: AverageGuests,
+    avgTotalGuests: AverageGuests,
+    avgDoorAndBarRevenueOre: NullableAmountOre,
+    entrancePricesOre: z.array(AmountOre).openapi({ description: "De entrépriser, der gjaldt i perioden." }),
+  })
+  .openapi("PeriodStats");
+
+export const BeforeAfterReport = z
+  .object({
+    weekday: z.number().int().min(1).max(7),
+    excludeSpecial: z.boolean(),
+    before: PeriodStats,
+    after: PeriodStats,
+  })
+  .openapi("BeforeAfterReport");
+
+export const StaffingNight = z
+  .object({
+    date: IsoDate,
+    weekday: z.number().int().min(1).max(7),
+    events: z.array(EventBrief),
+    specialCondition: SpecialCondition.nullable(),
+    totalGuests: z.number().int().nullable(),
+    barSalesOre: NullableAmountOre,
+    revenueTotalOre: NullableAmountOre,
+    staffCostOre: AmountOre,
+    staffCostShare: z.number().nullable().openapi({
+      description: "Personaleudgift som andel af omsætningen (0,182 = 18,2 %). Tre decimaler.",
+    }),
+  })
+  .openapi("StaffingNight");
+
+export const StaffingReport = z
+  .object({
+    from: IsoDate,
+    to: IsoDate,
+    weekday: z.number().int().min(1).max(7).nullable(),
+    organizerId: z.number().int().nullable(),
+    excludeSpecial: z.boolean(),
+    nights: z.array(StaffingNight),
+  })
+  .openapi("StaffingReport");
+
 const excludeSpecial = BooleanQuery.optional().openapi({
   param: { name: "excludeSpecial", in: "query" },
   description: "Udelad aftener med særlige forhold (US-04, US-24, US-25).",
@@ -73,5 +123,14 @@ export const CompareQuery = z.object({
   to: IsoDate.openapi({ param: { name: "to", in: "query" } }),
   weekday: Weekday.optional().openapi({ param: { name: "weekday", in: "query" } }),
   organizerId: Id.optional().openapi({ param: { name: "organizerId", in: "query" } }),
+  excludeSpecial,
+});
+
+export const BeforeAfterQuery = z.object({
+  weekday: Weekday.openapi({ param: { name: "weekday", in: "query" } }),
+  beforeFrom: IsoDate.openapi({ param: { name: "beforeFrom", in: "query" } }),
+  beforeTo: IsoDate.openapi({ param: { name: "beforeTo", in: "query" } }),
+  afterFrom: IsoDate.openapi({ param: { name: "afterFrom", in: "query" } }),
+  afterTo: IsoDate.openapi({ param: { name: "afterTo", in: "query" } }),
   excludeSpecial,
 });

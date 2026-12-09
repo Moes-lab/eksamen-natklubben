@@ -312,18 +312,18 @@ sammenligner før og efter en ændring og ser grundlag for bemanding (US-19, US-
 
 ### Tests for User Story 7
 
-- [ ] T125 [P] [US7] Integration test i tests/integration/planning.test.ts: booker opretter en kommende aften med eksisterende arrangør og lineup; shift manager får 403, før datoen er nået; `getOpeningDay` giver forudfyldt event, arrangør og lineup; et særligt forhold (også sat af booker på en afsluttet aften) vises i `searchOpeningDays` og `getPeriodReport` og udelades med excludeSpecial; `deleteOpeningDay` virker kun for planlagte dage uden registreringer (ellers 409), og shift manager får 403
-- [ ] T126 [P] [US7] Integration test i tests/integration/before-after-staffing.test.ts: `compareBeforeAfter` for lørdage med tallene fra quickstart V10 (1 aften før og 2 efter med gennemsnit og entrépris) og `getStaffingReport` (personaleandel 80,4 % for 2026-01-24), med og uden excludeSpecial; shift manager og booker får 403
-- [ ] T127 [P] [US7] E2E-test i tests/e2e/us7-planlaegning.spec.ts: quickstart V10
+- [X] T125 [P] [US7] Integration test i tests/integration/planning.test.ts: booker opretter en kommende aften med eksisterende arrangør og lineup; shift manager får 403, før datoen er nået; `getOpeningDay` giver forudfyldt event, arrangør og lineup; et særligt forhold (også sat af booker på en afsluttet aften) vises i `searchOpeningDays` og `getPeriodReport` og udelades med excludeSpecial; `deleteOpeningDay` virker kun for planlagte dage uden registreringer (ellers 409), og shift manager får 403
+- [X] T126 [P] [US7] Integration test i tests/integration/before-after-staffing.test.ts: `compareBeforeAfter` for lørdage med tallene fra quickstart V10 (1 aften før og 2 efter med gennemsnit og entrépris) og `getStaffingReport` (personaleandel 80,4 % for 2026-01-24), med og uden excludeSpecial; shift manager og booker får 403
+- [X] T127 [P] [US7] E2E-test i tests/e2e/us7-planlaegning.spec.ts: quickstart V10
 
 ### Implementation for User Story 7
 
-- [ ] T128 [US7] Tilføj sletning i src/server/services/opening-day.service.ts efter data-model.md, Tilstande → Åbningsdag (ConflictError ved registreringer; historikpost med `affects_month`) og `deleteOpeningDay` i src/app/api/[[...route]]/_controllers/opening-days.ts (data-model.md: opening_days.status)
-- [ ] T129 [P] [US7] Udvid src/server/services/compare.service.ts med `compareBeforeAfter` (to perioder for én ugedag: antal aftener, gennemsnitligt gæstetal, gennemsnitlig omsætning fra entré og bar og gældende entrépris) og `getStaffingReport` (gæstetal, barsalg, personaleudgift og personaleandel) (FR-027, FR-029)
-- [ ] T130 [US7] Tilføj `compareBeforeAfter` og `getStaffingReport` i src/app/api/[[...route]]/_controllers/reports.ts
-- [ ] T131 [P] [US7] Opret src/components/day/special-condition-editor.tsx og en knap til at slette en planlagt aften (med bekræftelse) i src/app/(app)/aftener/[dato]/page.tsx, og vis særlige forhold som badge i src/components/day-table.tsx og i søgelisten (FR-006)
-- [ ] T132 [P] [US7] Udvid src/components/forms/opening-day-form.tsx med søgbare valg af eksisterende arrangører og DJs (command/popover) og "opret ny", så navne staves ens (FR-005)
-- [ ] T133 [US7] Tilføj fanerne "Før/efter" og "Bemanding" (kun manager) i src/app/(app)/sammenlign/page.tsx
+- [X] T128 [US7] Tilføj sletning i src/server/services/opening-day.service.ts efter data-model.md, Tilstande → Åbningsdag (ConflictError ved registreringer; historikpost med `affects_month`) og `deleteOpeningDay` i src/app/api/[[...route]]/_controllers/opening-days.ts (data-model.md: opening_days.status)
+- [X] T129 [P] [US7] Udvid src/server/services/compare.service.ts med `compareBeforeAfter` (to perioder for én ugedag: antal aftener, gennemsnitligt gæstetal, gennemsnitlig omsætning fra entré og bar og gældende entrépris) og `getStaffingReport` (gæstetal, barsalg, personaleudgift og personaleandel) (FR-027, FR-029)
+- [X] T130 [US7] Tilføj `compareBeforeAfter` og `getStaffingReport` i src/app/api/[[...route]]/_controllers/reports.ts
+- [X] T131 [P] [US7] Opret src/components/day/special-condition-editor.tsx og en knap til at slette en planlagt aften (med bekræftelse) i src/app/(app)/aftener/[dato]/page.tsx, og vis særlige forhold som badge i src/components/day-table.tsx og i søgelisten (FR-006)
+- [X] T132 [P] [US7] Udvid src/components/forms/opening-day-form.tsx med søgbare valg af eksisterende arrangører og DJs (command/popover) og "opret ny", så navne staves ens (FR-005)
+- [X] T133 [US7] Tilføj fanerne "Før/efter" og "Bemanding" (kun manager) i src/app/(app)/sammenlign/page.tsx
 
 **Checkpoint**: quickstart V10 består, og T125–T127 er grønne.
 

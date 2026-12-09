@@ -125,6 +125,28 @@ export const expenseRepository = {
     return row ? toData(row as Row) : undefined;
   },
 
+  /**
+   * Σ expenses in the category group per day, for the days with these ids (e.g. the staff
+   * expense behind the staffing report). Days without such expenses are not in the map.
+   */
+  async totalsByDay(
+    openingDayIds: readonly number[],
+    group: ExpenseGroup,
+    tx?: Tx,
+  ): Promise<Map<number, number>> {
+    if (openingDayIds.length === 0) return new Map();
+    const rows = await exec(tx)
+      .select({
+        openingDayId: expenses.openingDayId,
+        totalOre: sql<number>`sum(${expenses.amountOre})`.mapWith(Number),
+      })
+      .from(expenses)
+      .innerJoin(expenseCategories, eq(expenseCategories.id, expenses.categoryId))
+      .where(and(inArray(expenses.openingDayId, [...openingDayIds]), eq(expenseCategories.group, group)))
+      .groupBy(expenses.openingDayId);
+    return new Map(rows.map((r) => [r.openingDayId, r.totalOre]));
+  },
+
   /** The expenses with these ids, sorted by date and id. */
   async findByIds(ids: readonly number[], tx?: Tx): Promise<ExpenseData[]> {
     if (ids.length === 0) return [];

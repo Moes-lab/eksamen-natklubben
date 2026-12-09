@@ -9,7 +9,7 @@ import {
 } from "@/server/repositories/opening-day.repository";
 import { organizerRepository } from "@/server/repositories/organizer.repository";
 import { guestTotal, revenueAmount } from "./calc/day-summary";
-import { barSales, divideRoundHalfUp } from "./calc/ratios";
+import { averageOneDecimal, averageOre, barSales } from "./calc/ratios";
 import { NotFoundError } from "./errors";
 import { assertPeriodOrder } from "./period";
 
@@ -71,22 +71,6 @@ export function nightFigures(day: OpeningDayDetails): NightFigures {
     doorAndBarOre: entranceOre === null || barOre === null ? null : entranceOre + barOre,
     nightReportExists: day.nightReport !== null,
   };
-}
-
-const present = (values: (number | null)[]): number[] => values.filter((v): v is number => v !== null);
-const sum = (values: number[]) => values.reduce((total, v) => total + v, 0);
-
-/** Average with one decimal, rounded half up; null when there are no values. */
-function averageOneDecimal(values: (number | null)[]): number | null {
-  const known = present(values);
-  const tenths = divideRoundHalfUp(sum(known) * 10, known.length);
-  return tenths === null ? null : tenths / 10;
-}
-
-/** Average in whole øre, rounded half up; null when there are no values. */
-function averageOre(values: (number | null)[]): number | null {
-  const known = present(values);
-  return divideRoundHalfUp(sum(known), known.length);
 }
 
 /** The key figures for the evenings, which must be sorted newest first. */

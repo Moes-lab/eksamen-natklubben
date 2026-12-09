@@ -1,19 +1,23 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PlusIcon, Trash2Icon } from "lucide-react";
+import { ChevronsUpDownIcon, PlusIcon, Trash2Icon, XIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { AmountInput } from "@/components/forms/amount-input";
+import { NameSearch } from "@/components/forms/name-search";
 import { NativeSelect } from "@/components/forms/native-select";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
+import { CommandItem } from "@/components/ui/command";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { api, unwrap } from "@/lib/api/client";
 import { fieldErrors, saveErrorMessage } from "@/lib/api/field-errors";
 import { driftsdato } from "@/lib/driftsdato";
 import { suggestAgeLimit } from "@/lib/opening-day";
 import type { components } from "@/lib/api/schema";
+import { cn } from "@/lib/utils";
 
 type EventType = components["schemas"]["EventType"];
 type EventInput = components["schemas"]["EventInput"];
@@ -53,6 +57,173 @@ export function toEventInput(draft: EventDraft): EventInput {
 
 const ORGANIZERS_KEY = ["organizers"] as const;
 const DJS_KEY = ["djs"] as const;
+/** At most this many DJs per event (contracts/openapi.yaml, EventInput.djIds). */
+const MAX_LINEUP = 20;
+
+/**
+ * The organizer, chosen from the list or created from the same field (FR-005). A button in the
+ * combobox role that opens a search; the name of the chosen organizer is its value.
+ */
+function OrganizerField({
+  id,
+  organizerId,
+  onChange,
+}: {
+  id: string;
+  organizerId: number | null;
+  onChange: (organizerId: number | null) => void;
+}) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const organizers = useQuery({
+    queryKey: ORGANIZERS_KEY,
+    queryFn: () => unwrap(api.GET("/organizers", { params: { query: {} } })),
+  });
+  const chosen = organizerId === null ? undefined : organizers.data?.find((o) => o.id === organizerId);
+
+  async function create(name: string) {
+    try {
+      return await unwrap(api.POST("/organizers", { body: { name } }));
+    } finally {
+      // The list gets the new name, also when someone else created it in the meantime (409).
+      await queryClient.invalidateQueries({ queryKey: ORGANIZERS_KEY });
+    }
+  }
+
+  function choose(next: number | null) {
+    onChange(next);
+    setOpen(false);
+  }
+
+  return (
+    <div className="grid gap-1.5">
+      <Label id={`${id}-label`} htmlFor={id}>
+        Arrangør
+      </Label>
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-labelledby={`${id}-label`}
+            className="h-11 w-full justify-between px-2.5 text-base font-normal md:text-sm"
+          >
+            <span className={cn("min-w-0 truncate", chosen === undefined && "text-muted-foreground")}>
+              {organizerId === null ? "Ingen arrangør" : (chosen?.name ?? "Henter…")}
+            </span>
+            <ChevronsUpDownIcon aria-hidden className="text-muted-foreground" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="start"
+          aria-label="Vælg arrangør"
+          className="w-(--radix-popover-trigger-width) min-w-64 p-0"
+        >
+          <NameSearch
+            label="Søg arrangør"
+            listLabel="Arrangører"
+            emptyText="Ingen arrangører fundet."
+            items={organizers.data}
+            selectedId={organizerId}
+            before={
+              <CommandItem
+                value="Ingen arrangør"
+                data-checked={organizerId === null}
+                className="min-h-11 text-muted-foreground"
+                onSelect={() => choose(null)}
+              >
+                Ingen arrangør
+              </CommandItem>
+            }
+            onSelect={(organizer) => choose(organizer.id)}
+            create={create}
+          />
+        </PopoverContent>
+      </Popover>
+    </div>
+  );
+}
+
+/**
+ * The lineup in the order the DJs play: DJs chosen from the list or created from the same field
+ * (FR-005), each with a button that takes it off again.
+ */
+function LineupField({ id, djIds, onChange }: { id: string; djIds: number[]; onChange: (djIds: number[]) => void }) {
+  const queryClient = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const djs = useQuery({
+    queryKey: DJS_KEY,
+    queryFn: () => unwrap(api.GET("/djs", { params: { query: {} } })),
+  });
+  const names = new Map((djs.data ?? []).map((dj) => [dj.id, dj.name]));
+  const available = djs.data?.filter((dj) => !djIds.includes(dj.id));
+  const full = djIds.length >= MAX_LINEUP;
+
+  async function create(name: string) {
+    try {
+      return await unwrap(api.POST("/djs", { body: { name } }));
+    } finally {
+      await queryClient.invalidateQueries({ queryKey: DJS_KEY });
+    }
+  }
+
+  return (
+    <fieldset className="grid gap-2">
+      <legend className="mb-1 text-sm font-medium">Lineup</legend>
+      {djIds.length === 0 ? (
+        <p className="text-sm text-muted-foreground">Ingen DJs tilføjet endnu.</p>
+      ) : (
+        <ul aria-label="Lineup" className="flex flex-wrap gap-2">
+          {djIds.map((djId) => {
+            const name = names.get(djId) ?? "…";
+            return (
+              <li
+                key={djId}
+                className="flex h-11 max-w-full items-center gap-1 rounded-lg border border-input pr-1 pl-3 text-sm"
+              >
+                <span className="min-w-0 truncate">{name}</span>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-lg"
+                  aria-label={`Fjern ${name} fra lineup`}
+                  onClick={() => onChange(djIds.filter((x) => x !== djId))}
+                >
+                  <XIcon aria-hidden />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button id={id} type="button" variant="outline" className="h-11 justify-self-start" disabled={full}>
+            <PlusIcon aria-hidden /> Tilføj DJ
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent align="start" aria-label="Tilføj DJ til lineup" className="w-72 max-w-[calc(100vw-2rem)] p-0">
+          <NameSearch
+            label="Søg DJ"
+            listLabel="DJs"
+            emptyText="Ingen DJs fundet."
+            items={available}
+            allItems={djs.data}
+            unavailableText={(dj) => `${dj.name} er allerede i lineup.`}
+            onSelect={(dj) => {
+              onChange([...djIds, dj.id]);
+              setOpen(false);
+            }}
+            create={create}
+          />
+        </PopoverContent>
+      </Popover>
+      {full ? <p className="text-sm text-muted-foreground">Højst {MAX_LINEUP} DJs pr. event.</p> : null}
+    </fieldset>
+  );
+}
 
 /** Fields for one event: name, type, genre, organizer and lineup (existing or created inline). */
 export function EventEditor({
@@ -66,39 +237,6 @@ export function EventEditor({
   onRemove?: () => void;
   idPrefix: string;
 }) {
-  const queryClient = useQueryClient();
-  const organizers = useQuery({
-    queryKey: ORGANIZERS_KEY,
-    queryFn: () => unwrap(api.GET("/organizers", { params: { query: {} } })),
-  });
-  const djs = useQuery({
-    queryKey: DJS_KEY,
-    queryFn: () => unwrap(api.GET("/djs", { params: { query: {} } })),
-  });
-  const [newOrganizer, setNewOrganizer] = useState("");
-  const [newDj, setNewDj] = useState("");
-
-  const createOrganizer = useMutation({
-    mutationFn: (name: string) => unwrap(api.POST("/organizers", { body: { name } })),
-    onSuccess: async (organizer) => {
-      await queryClient.invalidateQueries({ queryKey: ORGANIZERS_KEY });
-      setNewOrganizer("");
-      onChange({ ...draft, organizerId: organizer.id });
-    },
-  });
-  const createDj = useMutation({
-    mutationFn: (name: string) => unwrap(api.POST("/djs", { body: { name } })),
-    onSuccess: async (dj) => {
-      await queryClient.invalidateQueries({ queryKey: DJS_KEY });
-      setNewDj("");
-      onChange({ ...draft, djIds: [...draft.djIds, dj.id] });
-    },
-  });
-
-  function toggleDj(id: number, on: boolean) {
-    onChange({ ...draft, djIds: on ? [...draft.djIds, id] : draft.djIds.filter((x) => x !== id) });
-  }
-
   return (
     <div className="grid gap-3 rounded-lg border border-border p-3">
       <div className="grid gap-1.5">
@@ -136,85 +274,16 @@ export function EventEditor({
         </div>
       </div>
 
-      <div className="grid gap-1.5">
-        <Label htmlFor={`${idPrefix}-organizer`}>Arrangør</Label>
-        <NativeSelect
-          id={`${idPrefix}-organizer`}
-          value={draft.organizerId ?? ""}
-          onChange={(e) => onChange({ ...draft, organizerId: e.target.value === "" ? null : Number(e.target.value) })}
-        >
-          <option value="">Ingen arrangør</option>
-          {(organizers.data ?? []).map((o) => (
-            <option key={o.id} value={o.id}>
-              {o.name}
-            </option>
-          ))}
-        </NativeSelect>
-        <div className="flex gap-2">
-          <Input
-            aria-label="Ny arrangør"
-            placeholder="Ny arrangør"
-            className="h-11 text-base"
-            value={newOrganizer}
-            onChange={(e) => setNewOrganizer(e.target.value)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            disabled={newOrganizer.trim() === "" || createOrganizer.isPending}
-            onClick={() => createOrganizer.mutate(newOrganizer.trim())}
-          >
-            Opret arrangør
-          </Button>
-        </div>
-        {createOrganizer.isError ? (
-          <p className="text-sm text-destructive">{saveErrorMessage(createOrganizer.error)}</p>
-        ) : null}
-      </div>
-
-      <fieldset className="grid gap-2">
-        <legend className="mb-1 text-sm font-medium">Lineup</legend>
-        {djs.data && djs.data.length > 0 ? (
-          <div className="flex flex-wrap gap-2">
-            {djs.data.map((dj) => (
-              <label
-                key={dj.id}
-                className="flex h-11 items-center gap-2 rounded-lg border border-input px-3 text-sm has-[:checked]:border-primary has-[:checked]:bg-muted"
-              >
-                <input
-                  type="checkbox"
-                  className="size-4 accent-primary"
-                  checked={draft.djIds.includes(dj.id)}
-                  onChange={(e) => toggleDj(dj.id, e.target.checked)}
-                />
-                {dj.name}
-              </label>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">Ingen DJs oprettet endnu.</p>
-        )}
-        <div className="flex gap-2">
-          <Input
-            aria-label="Ny DJ"
-            placeholder="Ny DJ"
-            className="h-11 text-base"
-            value={newDj}
-            onChange={(e) => setNewDj(e.target.value)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            className="h-11"
-            disabled={newDj.trim() === "" || createDj.isPending}
-            onClick={() => createDj.mutate(newDj.trim())}
-          >
-            Tilføj DJ
-          </Button>
-        </div>
-        {createDj.isError ? <p className="text-sm text-destructive">{saveErrorMessage(createDj.error)}</p> : null}
-      </fieldset>
+      <OrganizerField
+        id={`${idPrefix}-organizer`}
+        organizerId={draft.organizerId}
+        onChange={(organizerId) => onChange({ ...draft, organizerId })}
+      />
+      <LineupField
+        id={`${idPrefix}-add-dj`}
+        djIds={draft.djIds}
+        onChange={(djIds) => onChange({ ...draft, djIds })}
+      />
 
       {onRemove ? (
         <Button type="button" variant="ghost" className="h-11 justify-self-start" onClick={onRemove}>
