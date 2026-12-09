@@ -3,29 +3,17 @@
 import { useQuery } from "@tanstack/react-query";
 import Link from "next/link";
 import { useParams } from "next/navigation";
+import { NightOverview } from "@/components/day/night-overview";
+import { ResultPanel } from "@/components/day/result-panel";
 import { Money } from "@/components/money";
-import { MissingValue } from "@/components/missing-value";
 import { ErrorState, Loading } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, unwrap, type Role } from "@/lib/api/client";
 import { useCurrentUser } from "@/lib/api/use-current-user";
+import { SPECIAL_CONDITION_LABELS, capitalize, formatDate, weekdayName } from "@/lib/format";
 import { cn } from "@/lib/utils";
-
-const WEEKDAYS = ["mandag", "tirsdag", "onsdag", "torsdag", "fredag", "lørdag", "søndag"];
-const EVENT_TYPES = {
-  club_night: "Klubaften",
-  early_event: "Early event",
-  concert: "Koncert",
-  other: "Andet",
-} as const;
-
-/** 2026-12-05 → 05.12.2026 */
-function formatDate(iso: string): string {
-  const [y, m, d] = iso.split("-");
-  return `${d}.${m}.${y}`;
-}
 
 // Which sub-pages each role may open (contracts/README.md role matrix).
 function linksFor(role: Role, dato: string) {
@@ -55,13 +43,22 @@ export default function OpeningDayPage() {
   const d = day.data;
   return (
     <div className="grid gap-4">
-      <header className="flex flex-wrap items-center gap-2">
-        <h1 className="text-2xl font-semibold">
-          {WEEKDAYS[d.weekday - 1]} {formatDate(d.date)}
-        </h1>
-        <Badge variant={d.status === "closed" ? "secondary" : "outline"}>
-          {d.status === "closed" ? "Afsluttet" : "Planlagt"}
-        </Badge>
+      <header className="grid gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h1 className="text-2xl font-semibold">
+            {capitalize(weekdayName(d.weekday))} {formatDate(d.date)}
+          </h1>
+          <Badge variant={d.status === "closed" ? "secondary" : "outline"}>
+            {d.status === "closed" ? "Afsluttet" : "Planlagt"}
+          </Badge>
+          {/* The marking is shown wherever the evening is shown (FR-006, US-25). */}
+          {d.specialCondition ? (
+            <Badge variant="secondary">{SPECIAL_CONDITION_LABELS[d.specialCondition]}</Badge>
+          ) : null}
+        </div>
+        {d.specialCondition && d.specialConditionNote ? (
+          <p className="text-sm text-muted-foreground">{d.specialConditionNote}</p>
+        ) : null}
       </header>
 
       {user ? (
@@ -78,49 +75,23 @@ export default function OpeningDayPage() {
         </nav>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Events</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {d.events.length === 0 ? (
-            <p className="text-muted-foreground">Ingen events er tilføjet.</p>
-          ) : (
-            <ul className="grid gap-2">
-              {d.events.map((event) => (
-                <li key={event.id} className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-medium">{event.name}</span>
-                  <span className="text-sm text-muted-foreground">{EVENT_TYPES[event.type]}</span>
-                  {event.organizer ? (
-                    <span className="text-sm text-muted-foreground">· {event.organizer.name}</span>
-                  ) : null}
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
+      {/* Lineup, organizer, night report, guests and revenue in one place (US-22, FR-024). */}
+      <NightOverview day={d} />
 
       <Card>
         <CardHeader>
-          <CardTitle>Aftenen</CardTitle>
+          <CardTitle>Aftenens oplysninger</CardTitle>
         </CardHeader>
         <CardContent>
-          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-3">
             <div>
               <dt className="text-sm text-muted-foreground">Aldersgrænse</dt>
               <dd>{d.ageLimit} år</dd>
             </div>
             <div>
-              <dt className="text-sm text-muted-foreground">Entré</dt>
+              <dt className="text-sm text-muted-foreground">Entrépris</dt>
               <dd>
                 <Money ore={d.entrancePriceOre} />
-              </dd>
-            </div>
-            <div>
-              <dt className="text-sm text-muted-foreground">Betalende gæster</dt>
-              <dd>
-                <MissingValue value={d.payingGuests} />
               </dd>
             </div>
             <div>
@@ -133,6 +104,9 @@ export default function OpeningDayPage() {
           </dl>
         </CardContent>
       </Card>
+
+      {/* The result with the fixed-cost share is for the manager only (contracts/README.md). */}
+      {user?.role === "manager" ? <ResultPanel date={d.date} /> : null}
     </div>
   );
 }

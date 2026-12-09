@@ -17,6 +17,7 @@ import { auditService } from "./audit.service";
 import type { SessionUser } from "./auth.service";
 import { guestTotal, isComplete, revenueTotal } from "./calc/day-summary";
 import { ConflictError, ForbiddenError, NotFoundError, ValidationError } from "./errors";
+import { assertPeriodOrder } from "./period";
 import { assertDayAccess, listScope, type DayAction } from "./scope";
 
 // Opening days, events and lineup (US-19, US-22, US-25, FR-004–FR-006, FR-009).
@@ -50,6 +51,14 @@ export type OpeningDaySearchInput = {
   from?: string;
   to?: string;
   status?: OpeningDayStatus;
+  organizerId?: number;
+  djId?: number;
+  eventType?: EventType;
+  /** Part of an event name */
+  q?: string;
+  /** ISO weekday 1–7 */
+  weekday?: number;
+  excludeSpecial?: boolean;
   limit: number;
   offset: number;
 };
@@ -115,7 +124,7 @@ export function toSummary(day: OpeningDayDetails): OpeningDaySummary {
   };
 }
 
-function toView(day: OpeningDayDetails): OpeningDayView {
+export function toOpeningDayView(day: OpeningDayDetails): OpeningDayView {
   return {
     ...toSummary(day),
     createdBy: day.createdByUser,
@@ -168,17 +177,22 @@ async function createEventIn(
   return (await openingDayRepository.findEventWithLineup(event.id, tx))!;
 }
 
-/** Loads the day an event belongs to and checks the user's access to change it. */
+/**
+ * Loads the day an event belongs to and checks the user's access to change it. The day is
+ * locked, so it cannot be closed while the event changes (and a change waits for a closing).
+ */
 async function loadEventForChange(user: SessionUser, eventId: number, tx: Tx) {
   const event = await openingDayRepository.findEventWithLineup(eventId, tx);
   if (!event) throw new NotFoundError(EVENT_NOT_FOUND);
-  const day = (await openingDayRepository.findRowById(event.openingDayId, tx))!;
+  const day = (await openingDayRepository.findRowById(event.openingDayId, tx, "share"))!;
   assertDayAccess(user, day, "update");
   return { event, day };
 }
 
 export const openingDayService = {
   async search(user: SessionUser, input: OpeningDaySearchInput) {
+    // A reversed period is a mistake, not a search without results.
+    assertPeriodOrder(input);
     const { items, total } = await openingDayRepository.search({ ...input, ...listScope(user) });
     return { items: items.map(toSummary), total, limit: input.limit, offset: input.offset };
   },
@@ -187,7 +201,7 @@ export const openingDayService = {
     const day = await openingDayRepository.findByDate(date);
     if (!day) throw new NotFoundError(DAY_NOT_FOUND);
     assertDayAccess(user, day, "read");
-    return toView(day);
+    return toOpeningDayView(day);
   },
 
   async create(user: SessionUser, input: OpeningDayCreateInput): Promise<OpeningDayView> {
@@ -243,7 +257,7 @@ export const openingDayService = {
     const fields = Object.keys(changes);
 
     await runInTransaction(async (tx) => {
-      const day = await openingDayRepository.findRowByDate(date, tx);
+      const day = await openingDayRepository.findRowByDate(date, tx, "update");
       if (!day) throw new NotFoundError(DAY_NOT_FOUND);
 
       if (user.role === "shift_manager" && fields.some((f) => !SHIFT_MANAGER_FIELDS.has(f))) {
@@ -268,7 +282,7 @@ export const openingDayService = {
 
   async addEvent(user: SessionUser, date: string, input: EventInput): Promise<EventData> {
     return runInTransaction(async (tx) => {
-      const day = await openingDayRepository.findRowByDate(date, tx);
+      const day = await openingDayRepository.findRowByDate(date, tx, "share");
       if (!day) throw new NotFoundError(DAY_NOT_FOUND);
       assertDayAccess(user, day, "update");
       return createEventIn(user, day, input, "", tx);

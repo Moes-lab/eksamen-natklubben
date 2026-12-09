@@ -19,11 +19,12 @@ export function EmptyList({ children = "Ingen resultater." }: { children?: React
   return <p className="p-6 text-center text-muted-foreground">{children}</p>;
 }
 
-export function Forbidden() {
+/** No access. `message` says why, e.g. the server's reason for a 403. */
+export function Forbidden({ message = "Din rolle har ikke adgang til denne side." }: { message?: string }) {
   return (
     <Alert variant="destructive">
       <AlertTitle>Ingen adgang</AlertTitle>
-      <AlertDescription>Din rolle har ikke adgang til denne side.</AlertDescription>
+      <AlertDescription>{message}</AlertDescription>
     </Alert>
   );
 }
@@ -46,7 +47,8 @@ export function Unavailable({ onRetry }: { onRetry?: () => void }) {
 /** Picks the right message for a failed request: 403, 503 or the server's own title. */
 export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (error instanceof ApiError) {
-    if (error.status === 403) return <Forbidden />;
+    // The server says why, e.g. "Aftenen er afsluttet. Kun en manager kan ændre den."
+    if (error.status === 403) return <Forbidden message={error.title || undefined} />;
     if (error.status === 503) return <Unavailable onRetry={onRetry} />;
   }
   const title =
@@ -63,4 +65,24 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
       ) : null}
     </Alert>
   );
+}
+
+/** A report that failed: a period the API refuses (422, e.g. too long) lists the reasons. */
+export function ReportError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  if (error instanceof ApiError && error.status === 422) {
+    const messages = error.errors.length > 0 ? error.errors.map((e) => e.message) : [error.title];
+    return (
+      <Alert variant="destructive">
+        <AlertTitle>Perioden kan ikke vises</AlertTitle>
+        <AlertDescription>
+          <ul className="list-disc pl-5">
+            {[...new Set(messages)].map((message) => (
+              <li key={message}>{message}</li>
+            ))}
+          </ul>
+        </AlertDescription>
+      </Alert>
+    );
+  }
+  return <ErrorState error={error} onRetry={onRetry} />;
 }

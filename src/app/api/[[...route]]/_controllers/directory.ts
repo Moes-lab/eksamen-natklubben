@@ -1,4 +1,6 @@
 import { directoryService } from "@/server/services/directory.service";
+import { statsService } from "@/server/services/stats.service";
+import { DjStats, OrganizerStats, StatsQuery } from "../_schemas/stats";
 import { ALL_ROLES, currentUser, defineRoute } from "../_middleware/define-route";
 import { createRouter } from "../_middleware/router";
 import { responses } from "../_schemas/common";
@@ -15,7 +17,7 @@ import {
   toOrganizerJson,
 } from "../_schemas/directory";
 
-// Organizers and DJs (US-19, FR-005). Stats come in US5.
+// Organizers and DJs (US-19, FR-005) and their key figures (US-23, FR-025).
 
 const tags = ["Arrangører og DJs"];
 const json = <T>(schema: T) => ({ "application/json": { schema } });
@@ -126,7 +128,57 @@ const updateDj = defineRoute(
   },
 );
 
+const getOrganizerStats = defineRoute(
+  { roles: ["manager", "booker"] },
+  {
+    method: "get",
+    path: "/organizers/{organizerId}/stats",
+    operationId: "getOrganizerStats",
+    tags,
+    summary: "Nøgletal for en arrangør på tværs af aftener",
+    description:
+      "Bygger på arrangørens tidligere aftener, dvs. til og med driftsdatoen. Kommende aftener findes med søgningen.",
+    "x-requirements": ["US-23", "FR-025", "FR-028"],
+    request: { params: OrganizerIdParams, query: StatsQuery },
+    responses: {
+      200: { description: "Nøgletal og arrangørens aftener (nyeste først).", content: json(OrganizerStats) },
+      403: responses[403],
+      404: responses[404],
+      422: responses[422],
+    },
+  },
+);
+
+const getDjStats = defineRoute(
+  { roles: ["manager", "booker"] },
+  {
+    method: "get",
+    path: "/djs/{djId}/stats",
+    operationId: "getDjStats",
+    tags,
+    summary: "Nøgletal for en DJ på tværs af aftener",
+    description:
+      "Bygger på DJ'ens tidligere aftener, dvs. til og med driftsdatoen. Kommende aftener findes med søgningen.",
+    "x-requirements": ["US-23", "FR-025", "FR-028"],
+    request: { params: DjIdParams, query: StatsQuery },
+    responses: {
+      200: { description: "Nøgletal og DJ'ens aftener (nyeste først).", content: json(DjStats) },
+      403: responses[403],
+      404: responses[404],
+      422: responses[422],
+    },
+  },
+);
+
 export const directoryRouter = createRouter()
+  .openapi(getOrganizerStats, async (c) => {
+    const { organizerId } = c.req.valid("param");
+    return c.json(await statsService.organizerStats(organizerId, c.req.valid("query")), 200);
+  })
+  .openapi(getDjStats, async (c) => {
+    const { djId } = c.req.valid("param");
+    return c.json(await statsService.djStats(djId, c.req.valid("query")), 200);
+  })
   .openapi(listOrganizers, async (c) => {
     const { q } = c.req.valid("query");
     return c.json((await directoryService.listOrganizers(q)).map(toOrganizerJson), 200);

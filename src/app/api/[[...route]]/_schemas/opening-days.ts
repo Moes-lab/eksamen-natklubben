@@ -1,6 +1,7 @@
 import { z } from "@hono/zod-openapi";
 import type { EventData, OpeningDayView, OpeningDaySummary as SummaryData } from "@/server/services/opening-day.service";
 import {
+  BooleanQuery,
   DjOrigin,
   EventType,
   Id,
@@ -10,6 +11,7 @@ import {
   OpeningDayStatus,
   SpecialCondition,
   UserRef,
+  Weekday,
 } from "./common";
 
 const AgeLimit = z.number().int().min(16, "Aldersgrænsen skal være 16–30.").max(30, "Aldersgrænsen skal være 16–30.");
@@ -111,12 +113,29 @@ export const OpeningDayUpdate = z
   .refine((v) => Object.keys(v).length > 0, "Angiv mindst ét felt.")
   .openapi("OpeningDayUpdate");
 
-// Only from, to, status, limit and offset for now (tasks.md T056); the other filters
-// come in US5.
+// All the search parameters from the contract (US-21, FR-023, FR-028).
 export const OpeningDaySearchQuery = z.object({
   from: IsoDate.optional().openapi({ param: { name: "from", in: "query" } }),
   to: IsoDate.optional().openapi({ param: { name: "to", in: "query" } }),
+  organizerId: Id.optional().openapi({ param: { name: "organizerId", in: "query" } }),
+  djId: Id.optional().openapi({ param: { name: "djId", in: "query" } }),
+  eventType: EventType.optional().openapi({ param: { name: "eventType", in: "query" } }),
+  q: z
+    .string()
+    .trim()
+    .min(1, "Skriv mindst ét tegn.")
+    .max(120, "Søgningen må højst være 120 tegn.")
+    .optional()
+    .openapi({
+      param: { name: "q", in: "query" },
+      description: "Søg i eventnavn (del af navnet, uden forskel på store og små bogstaver).",
+    }),
+  weekday: Weekday.optional().openapi({ param: { name: "weekday", in: "query" } }),
   status: OpeningDayStatus.optional().openapi({ param: { name: "status", in: "query" } }),
+  excludeSpecial: BooleanQuery.optional().openapi({
+    param: { name: "excludeSpecial", in: "query" },
+    description: "Udelad aftener med særlige forhold (US-04, US-24, US-25).",
+  }),
   limit: z.coerce
     .number()
     .int()

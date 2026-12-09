@@ -20,9 +20,13 @@ async function expectOk(response: APIResponse, what: string): Promise<void> {
   }
 }
 
-/** A new API context with its own cookie jar. Dispose it when done. */
+/**
+ * A new API context with its own cookie jar. Dispose it when done. It sends an Origin header
+ * like a browser does: the CSRF check treats a request without a body (e.g. DELETE) as a form
+ * post and refuses it without a matching Origin.
+ */
 export function newApi(): Promise<APIRequestContext> {
-  return request.newContext({ baseURL });
+  return request.newContext({ baseURL, extraHTTPHeaders: { Origin: new URL(baseURL).origin } });
 }
 
 /** Logs in; the session cookie is kept in the returned context. */
@@ -137,7 +141,13 @@ export type OpeningDayInput = {
   date: string;
   ageLimit?: number;
   entrancePriceOre?: number | null;
-  events?: { name: string; type?: "club_night" | "early_event" | "concert" | "other" }[];
+  specialCondition?: "school_holiday" | "public_holiday" | "private_event" | "other" | null;
+  events?: {
+    name: string;
+    type?: "club_night" | "early_event" | "concert" | "other";
+    organizerId?: number | null;
+    djIds?: number[];
+  }[];
 };
 
 /** Creates an opening day (or accepts that it already exists from an earlier run). */
@@ -149,6 +159,79 @@ export async function createOpeningDay(
   if (response.status() !== 409) {
     await expectOk(response, `Creating opening day ${input.date}`);
   }
+}
+
+/** A DJ by name: created, or found if it is left over from an earlier run. Returns the id. */
+export async function ensureDj(
+  api: APIRequestContext,
+  name: string,
+  origin: "local" | "international" | null = null,
+): Promise<number> {
+  const created = await api.post("/api/v1/djs", { data: { name, origin } });
+  if (created.status() !== 409) {
+    await expectOk(created, `Creating DJ ${name}`);
+    return ((await created.json()) as { id: number }).id;
+  }
+  const found = await api.get("/api/v1/djs", { params: { q: name } });
+  await expectOk(found, `Finding DJ ${name}`);
+  const dj = ((await found.json()) as { id: number; name: string }[]).find((d) => d.name === name);
+  if (!dj) throw new Error(`DJ ${name} exists but was not found`);
+  return dj.id;
+}
+
+/** An organizer by name: created, or found if it is left over from an earlier run. Returns the id. */
+export async function ensureOrganizer(api: APIRequestContext, name: string): Promise<number> {
+  const created = await api.post("/api/v1/organizers", { data: { name } });
+  if (created.status() !== 409) {
+    await expectOk(created, `Creating organizer ${name}`);
+    return ((await created.json()) as { id: number }).id;
+  }
+  const found = await api.get("/api/v1/organizers", { params: { q: name } });
+  await expectOk(found, `Finding organizer ${name}`);
+  const organizer = ((await found.json()) as { id: number; name: string }[]).find((o) => o.name === name);
+  if (!organizer) throw new Error(`Organizer ${name} exists but was not found`);
+  return organizer.id;
+}
+
+/** The id of an expense category by name (manager: sees all groups). */
+export async function expenseCategoryId(api: APIRequestContext, name: string): Promise<number> {
+  const response = await api.get("/api/v1/expense-categories");
+  await expectOk(response, "Listing expense categories");
+  const category = ((await response.json()) as { id: number; name: string }[]).find((c) => c.name === name);
+  if (!category) throw new Error(`Unknown expense category ${name}`);
+  return category.id;
+}
+
+/** Deletes all expenses on a date (manager), so a rerun of a spec starts from scratch. */
+export async function deleteExpensesOn(api: APIRequestContext, date: string): Promise<void> {
+  const response = await api.get(`/api/v1/opening-days/${date}/expenses`);
+  await expectOk(response, `Listing expenses on ${date}`);
+  const { items } = (await response.json()) as { items: { id: number }[] };
+  for (const item of items) {
+    await expectOk(await api.delete(`/api/v1/expenses/${item.id}`), `Deleting expense ${item.id}`);
+  }
+}
+
+/**
+ * `count` dates in the same month that have no opening day yet (manager). For specs that close
+ * evenings: closing cannot be undone, so a rerun – or the next Playwright project – needs dates
+ * nobody has used. The months (YYYY-MM-01) are tried in order, days 1–28.
+ */
+export async function freeOpeningDates(
+  api: APIRequestContext,
+  months: readonly string[],
+  count: number,
+): Promise<string[]> {
+  for (const month of months) {
+    const response = await api.get("/api/v1/opening-days", {
+      params: { from: openingDate(month, 1), to: openingDate(month, 28), limit: 200 },
+    });
+    await expectOk(response, `Listing opening days in ${month.slice(0, 7)}`);
+    const taken = new Set(((await response.json()) as { items: { date: string }[] }).items.map((d) => d.date));
+    const free = Array.from({ length: 28 }, (_, i) => openingDate(month, i + 1)).filter((d) => !taken.has(d));
+    if (free.length >= count) return free.slice(0, count);
+  }
+  throw new Error(`No month in ${months.join(", ")} has ${count} free dates left`);
 }
 
 /** Reads an opening day, e.g. to check its status after a step in the browser. */

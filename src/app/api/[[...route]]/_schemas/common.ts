@@ -40,6 +40,12 @@ export const Weekday = z.coerce
   .max(7)
   .openapi("Weekday", { description: "ISO-ugedag (1 = mandag … 7 = søndag)." });
 
+/** A boolean in the query string: only "true" and "false" are accepted. */
+export const BooleanQuery = z.preprocess(
+  (v) => (v === "true" ? true : v === "false" ? false : v),
+  z.boolean({ error: 'Brug "true" eller "false".' }),
+);
+
 export const Role = z.enum(["manager", "shift_manager", "booker"]).openapi("Role");
 export const OpeningDayStatus = z.enum(["planned", "closed"]).openapi("OpeningDayStatus");
 export const SpecialCondition = z

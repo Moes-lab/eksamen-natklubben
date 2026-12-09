@@ -40,6 +40,8 @@ function CashCountForm({ date, data }: { date: string; data: CashCount }) {
       ),
     onSuccess: async (saved) => {
       queryClient.setQueryData(["cash-count", date], saved);
+      // The day and "Hvad mangler" (["opening-day", date, "completeness"]) depend on it.
+      await queryClient.invalidateQueries({ queryKey: ["opening-day", date] });
       toast.success("Kasseopgørelse gemt.");
     },
   });

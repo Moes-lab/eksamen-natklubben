@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, count, desc, eq, gte, lte, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, exists, gte, ilike, inArray, isNull, lte, sql, type SQL } from "drizzle-orm";
 import {
   eventDjs,
   events,
@@ -16,6 +16,7 @@ import type {
   RevenueStatus,
   SpecialCondition,
 } from "@/server/db/schema/enums";
+import { likeContains } from "./organizer.repository";
 import { exec, type Tx } from "./tx";
 
 export type { EventType, OpeningDayStatus, SpecialCondition };
@@ -36,7 +37,12 @@ export type EventData = {
 /** An opening day with events, lineup and the registration data used for the summary. */
 export type OpeningDayDetails = OpeningDayRow & {
   events: EventData[];
-  revenues: { source: RevenueSource; status: RevenueStatus; amountOre: number | null }[];
+  revenues: {
+    source: RevenueSource;
+    status: RevenueStatus;
+    amountOre: number | null;
+    missingReason: string | null;
+  }[];
   guestCounts: {
     paying: number | null;
     guestList: number | null;
@@ -53,15 +59,28 @@ export type OpeningDayDetails = OpeningDayRow & {
   closedByUser: UserRefData | null;
 };
 
-export type OpeningDaySearch = {
+/** Filters for lists of opening days (US-21, FR-023, FR-028). */
+export type OpeningDayFilter = {
   from?: string;
   to?: string;
   status?: OpeningDayStatus;
   /** Upper bound from the role's scope (shift manager: driftsdato) */
   maxDate?: string;
-  limit: number;
-  offset: number;
+  /** At least one event with this organizer */
+  organizerId?: number;
+  /** At least one event with this DJ in the lineup */
+  djId?: number;
+  /** At least one event of this type */
+  eventType?: EventType;
+  /** At least one event whose name contains this, regardless of case */
+  q?: string;
+  /** ISO weekday, 1 = Monday … 7 = Sunday */
+  weekday?: number;
+  /** Leave out days with a special condition */
+  excludeSpecial?: boolean;
 };
+
+export type OpeningDaySearch = OpeningDayFilter & { limit: number; offset: number };
 
 export type NewOpeningDay = Omit<
   NewOpeningDayRow,
@@ -79,6 +98,15 @@ export type NewEvent = {
 };
 export type EventChanges = Partial<NewEvent>;
 
+/**
+ * A row lock until the transaction ends: "update" when the caller changes the day itself
+ * (closing it, or its fields), "share" when the caller changes something that belongs to the
+ * day and needs the day to stay as it is meanwhile (e.g. not be closed).
+ */
+export type RowLock = "update" | "share";
+
+const LOCK_STRENGTH = { update: "no key update", share: "share" } as const;
+
 const T = true as const;
 const userRef = { columns: { id: T, username: T, displayName: T } };
 
@@ -94,7 +122,7 @@ const withDetails = {
       },
     },
   },
-  revenues: { columns: { source: T, status: T, amountOre: T } },
+  revenues: { columns: { source: T, status: T, amountOre: T, missingReason: T } },
   guestCounts: {
     columns: { paying: T, guestList: T, regularPlusOne: T, companions: T },
   },
@@ -126,13 +154,59 @@ function toDetails(row: Omit<OpeningDayDetails, "events"> & { events: RawEvent[]
   return { ...row, events: row.events.map(toEventData) };
 }
 
-function searchWhere(search: Omit<OpeningDaySearch, "limit" | "offset">): SQL | undefined {
+/** Days with at least one event that matches all the event filters. */
+function eventMatches(filter: OpeningDayFilter, tx?: Tx): SQL | undefined {
   const conditions: SQL[] = [];
-  if (search.from) conditions.push(gte(openingDays.date, search.from));
-  if (search.to) conditions.push(lte(openingDays.date, search.to));
-  if (search.maxDate) conditions.push(lte(openingDays.date, search.maxDate));
-  if (search.status) conditions.push(eq(openingDays.status, search.status));
+  if (filter.eventType) conditions.push(eq(events.type, filter.eventType));
+  if (filter.organizerId) conditions.push(eq(events.organizerId, filter.organizerId));
+  if (filter.q) conditions.push(ilike(events.name, likeContains(filter.q)));
+  if (conditions.length === 0) return undefined;
+  return exists(
+    exec(tx)
+      .select({ one: sql`1` })
+      .from(events)
+      .where(and(eq(events.openingDayId, openingDays.id), ...conditions)),
+  );
+}
+
+/** Days where the DJ is in the lineup of at least one event. */
+function djMatches(djId: number, tx?: Tx): SQL {
+  return exists(
+    exec(tx)
+      .select({ one: sql`1` })
+      .from(eventDjs)
+      .innerJoin(events, eq(events.id, eventDjs.eventId))
+      .where(and(eq(events.openingDayId, openingDays.id), eq(eventDjs.djId, djId))),
+  );
+}
+
+function searchWhere(filter: OpeningDayFilter, tx?: Tx): SQL | undefined {
+  const conditions: SQL[] = [];
+  if (filter.from) conditions.push(gte(openingDays.date, filter.from));
+  if (filter.to) conditions.push(lte(openingDays.date, filter.to));
+  if (filter.maxDate) conditions.push(lte(openingDays.date, filter.maxDate));
+  if (filter.status) conditions.push(eq(openingDays.status, filter.status));
+  if (filter.weekday) conditions.push(sql`extract(isodow from ${openingDays.date}) = ${filter.weekday}`);
+  if (filter.excludeSpecial) conditions.push(isNull(openingDays.specialCondition));
+  const byEvent = eventMatches(filter, tx);
+  if (byEvent) conditions.push(byEvent);
+  if (filter.djId) conditions.push(djMatches(filter.djId, tx));
   return conditions.length ? and(...conditions) : undefined;
+}
+
+/** The days with the ids, with details, sorted by date. */
+async function findManyByIds(
+  ids: readonly number[],
+  order: "asc" | "desc",
+  tx?: Tx,
+): Promise<OpeningDayDetails[]> {
+  if (ids.length === 0) return [];
+  const rows = await exec(tx).query.openingDays.findMany({
+    where: inArray(openingDays.id, [...ids]),
+    orderBy: [order === "asc" ? asc(openingDays.date) : desc(openingDays.date)],
+    with: withDetails,
+  });
+  return rows.map(toDetails);
 }
 
 export const openingDayRepository = {
@@ -144,38 +218,62 @@ export const openingDayRepository = {
     return row ? toDetails(row) : undefined;
   },
 
-  /** Plain row, e.g. for scope checks. */
-  async findRowByDate(date: string, tx?: Tx): Promise<OpeningDayRow | undefined> {
-    const [row] = await exec(tx)
-      .select()
-      .from(openingDays)
-      .where(eq(openingDays.date, date))
-      .limit(1);
+  /** Plain row, e.g. for scope checks; with `lock` inside a transaction (see RowLock). */
+  async findRowByDate(date: string, tx?: Tx, lock?: RowLock): Promise<OpeningDayRow | undefined> {
+    const query = exec(tx).select().from(openingDays).where(eq(openingDays.date, date)).limit(1);
+    const [row] = await (lock ? query.for(LOCK_STRENGTH[lock]) : query);
     return row;
   },
 
-  async findRowById(id: number, tx?: Tx): Promise<OpeningDayRow | undefined> {
-    const [row] = await exec(tx).select().from(openingDays).where(eq(openingDays.id, id)).limit(1);
+  async findRowById(id: number, tx?: Tx, lock?: RowLock): Promise<OpeningDayRow | undefined> {
+    const query = exec(tx).select().from(openingDays).where(eq(openingDays.id, id)).limit(1);
+    const [row] = await (lock ? query.for(LOCK_STRENGTH[lock]) : query);
     return row;
   },
 
-  /** Newest first, with the details needed for OpeningDaySummary. */
+  /**
+   * Newest first, with the details needed for OpeningDaySummary. The filters are applied in
+   * a plain query for the ids (the event filters are correlated subqueries), and the details
+   * are then loaded for the page.
+   */
   async search(
     search: OpeningDaySearch,
     tx?: Tx,
   ): Promise<{ items: OpeningDayDetails[]; total: number }> {
-    const where = searchWhere(search);
-    const [rows, [{ n }]] = await Promise.all([
-      exec(tx).query.openingDays.findMany({
-        where,
-        orderBy: [desc(openingDays.date)],
-        limit: search.limit,
-        offset: search.offset,
-        with: withDetails,
-      }),
+    const where = searchWhere(search, tx);
+    const [idRows, [{ n }]] = await Promise.all([
+      exec(tx)
+        .select({ id: openingDays.id })
+        .from(openingDays)
+        .where(where)
+        .orderBy(desc(openingDays.date))
+        .limit(search.limit)
+        .offset(search.offset),
       exec(tx).select({ n: count() }).from(openingDays).where(where),
     ]);
-    return { items: rows.map(toDetails), total: n };
+    const items = await findManyByIds(
+      idRows.map((r) => r.id),
+      "desc",
+      tx,
+    );
+    return { items, total: n };
+  },
+
+  /** Every day that matches the filters, with details, sorted by date (stats, comparisons). */
+  async list(
+    filter: OpeningDayFilter,
+    order: "asc" | "desc",
+    tx?: Tx,
+  ): Promise<OpeningDayDetails[]> {
+    const idRows = await exec(tx)
+      .select({ id: openingDays.id })
+      .from(openingDays)
+      .where(searchWhere(filter, tx));
+    return findManyByIds(
+      idRows.map((r) => r.id),
+      order,
+      tx,
+    );
   },
 
   async create(day: NewOpeningDay, tx?: Tx): Promise<OpeningDayRow> {
@@ -190,6 +288,14 @@ export const openingDayRepository = {
       .where(eq(openingDays.id, id))
       .returning();
     return row;
+  },
+
+  /** Closes the day (FR-010) with who and when; now() is the time of the transaction. */
+  async close(id: number, userId: number, tx?: Tx): Promise<void> {
+    await exec(tx)
+      .update(openingDays)
+      .set({ status: "closed", closedBy: userId, closedAt: sql`now()` })
+      .where(eq(openingDays.id, id));
   },
 
   // ---- Events and lineup

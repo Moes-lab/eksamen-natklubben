@@ -410,6 +410,9 @@ paths:
       tags: [Arrangører og DJs]
       operationId: getOrganizerStats
       summary: Nøgletal for en arrangør på tværs af aftener
+      description: >-
+        Bygger på arrangørens tidligere aftener, dvs. til og med driftsdatoen. Kommende aftener
+        findes med søgningen.
       x-roles: [manager, booker]
       x-requirements: [US-23, FR-025, FR-028]
       parameters:
@@ -424,6 +427,7 @@ paths:
               schema: { $ref: '#/components/schemas/OrganizerStats' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
   /djs:
     get:
       tags: [Arrangører og DJs]
@@ -491,6 +495,9 @@ paths:
       tags: [Arrangører og DJs]
       operationId: getDjStats
       summary: Nøgletal for en DJ på tværs af aftener
+      description: >-
+        Bygger på DJ'ens tidligere aftener, dvs. til og med driftsdatoen. Kommende aftener findes
+        med søgningen.
       x-roles: [manager, booker]
       x-requirements: [US-23, FR-025, FR-028]
       parameters:
@@ -505,6 +512,7 @@ paths:
               schema: { $ref: '#/components/schemas/DjStats' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
   # ---------------------------------------------------------------- Registrering
   /opening-days/{date}/revenues:
@@ -700,7 +708,7 @@ paths:
       summary: Afslut aftenen
       description: >-
         Kræver komplet registrering (se data-model.md, Tilstande). Svarer 409 med listen
-        "missing", hvis noget mangler, eller hvis aftenen allerede er afsluttet.
+        "missing", hvis noget mangler, og 409 uden liste, hvis aftenen allerede er afsluttet.
       x-roles: [manager, shift_manager]
       x-scope: 'shift_manager: kun shift manager-scope.'
       x-requirements: [US-17, FR-010]
@@ -1156,6 +1164,7 @@ paths:
               schema: { $ref: '#/components/schemas/HistoryList' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationError' }
 
 components:
   securitySchemes:
@@ -2313,11 +2322,30 @@ components:
           items: { $ref: '#/components/schemas/Goal' }
     HistoryEntry:
       type: object
-      required: [id, occurredAt, user, action, entityType, entityId, field, oldValue, newValue]
+      description: >-
+        Én historikpost med de rå værdier og den samme post i ord (subject, fieldLabel, oldText,
+        newText), formateret på dansk med beløb i kroner.
+      required:
+        - id
+        - occurredAt
+        - user
+        - action
+        - entityType
+        - entityId
+        - openingDayDate
+        - affectsMonth
+        - field
+        - oldValue
+        - newValue
+        - subject
+        - fieldLabel
+        - oldText
+        - newText
       properties:
         id: { type: integer }
         occurredAt: { $ref: '#/components/schemas/Timestamp' }
         user:
+          description: null = systemet.
           oneOf:
             - { $ref: '#/components/schemas/UserRef' }
             - { type: 'null' }
@@ -2326,9 +2354,23 @@ components:
           enum: [create, update, delete, close]
         entityType: { type: string, examples: [revenue] }
         entityId: { type: string }
+        openingDayDate:
+          description: Aftenen, posten hører til. null for faste udgifter.
+          oneOf:
+            - { $ref: '#/components/schemas/IsoDate' }
+            - { type: 'null' }
+        affectsMonth:
+          description: Måneden, hvis ændringen påvirker andelen af faste udgifter (FR-037).
+          oneOf:
+            - { $ref: '#/components/schemas/YearMonth' }
+            - { type: 'null' }
         field: { type: [string, 'null'], examples: [amountOre] }
         oldValue: { description: Gammel værdi (JSON). null ved oprettelse. }
         newValue: { description: Ny værdi (JSON). null ved sletning. }
+        subject: { type: string, examples: [Garderobe] }
+        fieldLabel: { type: [string, 'null'], examples: [Beløb] }
+        oldText: { type: [string, 'null'], examples: ['5.940,00 kr.'] }
+        newText: { type: [string, 'null'], examples: ['6.000,00 kr.'] }
     HistoryList:
       type: object
       required: [items, total, limit, offset]
