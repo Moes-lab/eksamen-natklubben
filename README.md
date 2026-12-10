@@ -25,6 +25,17 @@ docker compose ps             # app og db står som "healthy"
 
 `docker compose down` stopper stakken og beholder alle tal. `docker compose down -v` sletter dem.
 
+## Demodata
+
+En tom installation kan fyldes med opdigtede, men realistiske tal, så alle skærme kan vises og afprøves med det samme. Sæt i `.env`:
+
+```bash
+SEED_DEMO_DATA=true
+DEMO_USER_PASSWORD=<12-128 tegn>
+```
+
+og start stakken (`docker compose up -d`). Ved opstart indsættes åbningsdage torsdag til lørdag fra de seneste tre hele måneder og tre uger frem: afsluttede aftener med indtægter, gæstetal, kasseopgørelse, night report og udgifter, de seneste aftener som ufuldstændige og kommende aftener som planlagte. Desuden faste udgifter pr. måned, mål for torsdag til lørdag, arrangører og DJ'er. Brugerne `demo.manager`, `demo.shift` og `demo.booker` logger ind med `DEMO_USER_PASSWORD` (`demo.inaktiv` er deaktiveret). Demodata indsættes kun, hvis databasen ikke har nogen åbningsdage, så de blandes aldrig med rigtige tal. Brug dem aldrig i drift. Start forfra med `docker compose down -v` (sletter alle data).
+
 ## Test
 
 Kræver Node.js 24 og en Docker, der kører.
@@ -57,7 +68,7 @@ Gendannelsen erstatter alle tal i databasen med backuppens og spørger først. `
 
 Kilde: [tasks.md](specs/001-resultat-pr-aften/tasks.md). Opdateres med `python3 scripts/readme-tasks.py`.
 
-**Samlet: 152 af 154 opgaver færdige.**
+**Samlet: 156 af 158 opgaver færdige.**
 
 | Fase | Indhold | Færdige | Status |
 | --- | --- | :-: | :-: |
@@ -72,6 +83,7 @@ Kilde: [tasks.md](specs/001-resultat-pr-aften/tasks.md). Opdateres med `python3 
 | Phase 9 | User Story 7 – Planlægge aftener og sammenligne retvisende (Priority: P2) | 9/9 | ✅ |
 | Phase 10 | User Story 8 – Udvidet styring (Priority: P3) | 12/12 | ✅ |
 | Phase 11 | Polish og tværgående krav | 7/9 | 🟡 |
+| Phase 12 | Demodata | 4/4 | ✅ |
 
 <details><summary><b>Phase 1: Setup (fælles infrastruktur)</b> (12/12)</summary>
 
@@ -279,6 +291,15 @@ Kilde: [tasks.md](specs/001-resultat-pr-aften/tasks.md). Opdateres med `python3 
 - [x] **T152** Kør quickstart.md V1–V13 på en ren maskine og gem resultatet pr. scenarie, ydelsesmålingen fra T147 og datoen…
 - [ ] **T153** Gennemfør brugertesten med én testperson pr. rolle (SC-002: hel aften på højst 10 minutter målt med stopur; S…
 - [ ] **T154** Afsluttende kontrol: alle test er grønne i CI, branch protection på main kræver jobbene test og e2e, der er 0…
+
+</details>
+
+<details><summary><b>Phase 12: Demodata</b> (4/4)</summary>
+
+- [x] **T155** Opret src/server/db/demo-seed.ts med `seedDemo(db, { today, password })`, der deterministisk indsætter demobr…
+- [x] **T156** Kør `seedDemo` fra src/instrumentation.ts efter seed og første manager, når `SEED_DEMO_DATA=true`, og tilføj…
+- [x] **T157** Integration test i tests/integration/demo-seed.test.ts: alle afsluttede demodage er komplette ifølge `getComp…
+- [x] **T158** Beskriv demodata i README.md og quickstart.md (afsnit 5): hvordan de slås til, hvilke brugere der oprettes, o…
 
 </details>
 
