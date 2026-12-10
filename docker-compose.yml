@@ -20,6 +20,9 @@ services:
       INITIAL_MANAGER_PASSWORD: ${INITIAL_MANAGER_PASSWORD:?}
       TZ: ${TZ:?}
       APP_ORIGIN: ${APP_ORIGIN:?}
+      # Optional demo data (README, Demodata). Off unless set to true.
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-false}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-}
     ports:
       - "${APP_PORT:?}:3000"
     depends_on:
