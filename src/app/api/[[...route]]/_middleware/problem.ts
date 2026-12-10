@@ -12,6 +12,8 @@ import {
   type FieldError,
   type MissingItem,
 } from "@/server/services/errors";
+import { logSecurityEvent } from "@/server/services/security-log";
+import type { AppEnv } from "./session";
 
 // Maps errors to application/problem+json (RFC 9457) with Danish text (research R-09).
 // No stack traces and no secrets in responses or logs.
@@ -97,8 +99,15 @@ function fromDomainError(error: DomainError): { problem: Problem; headers?: Reco
   return { problem: { type: "/problems/internal", title: "Der skete en fejl.", status: 500 } };
 }
 
-export const onError: ErrorHandler = (error, c) => {
+export const onError: ErrorHandler<AppEnv> = (error, c) => {
   if (error instanceof DomainError) {
+    if (error instanceof ForbiddenError) {
+      // A role outside x-roles or data outside the role's scope (OWASP A01/A09).
+      const user = c.get("user");
+      logSecurityEvent(
+        `access denied: user ${user?.username ?? "?"} (${user?.role ?? "?"}) ${c.req.method} ${c.req.path}`,
+      );
+    }
     const { problem, headers } = fromDomainError(error);
     return problemResponse(c, problem, headers);
   }
@@ -114,6 +123,8 @@ export const onError: ErrorHandler = (error, c) => {
 
   if (error instanceof HTTPException) {
     const status = error.status;
+    // The only 403 HTTPException comes from the CSRF check (csrf() in _hono.ts).
+    if (status === 403) logSecurityEvent(`request refused (wrong origin): ${c.req.method} ${c.req.path}`);
     const title =
       status === 403 ? "Anmodningen blev afvist (forkert oprindelse)." : error.message || "Fejl i anmodningen.";
     return problemResponse(c, { type: "/problems/http", title, status });

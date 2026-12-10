@@ -237,7 +237,9 @@ function UserRow({
 
   return (
     <li>
-      <Card className={user.isActive ? undefined : "opacity-70"}>
+      {/* A deactivated user is marked by the badge and a muted background – not by fading
+          the card, which would take the text below 4.5:1 (docs/tilgaengelighed.md). */}
+      <Card className={user.isActive ? undefined : "bg-muted/50"}>
         <CardContent className="grid gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <span className="font-medium">

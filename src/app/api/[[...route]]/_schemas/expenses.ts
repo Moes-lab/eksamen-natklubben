@@ -89,6 +89,29 @@ export const ExpenseIdParams = z.object({
   expenseId: Id.openapi({ param: { name: "expenseId", in: "path" } }),
 });
 
+/** A category name: spaces are tidied up first, so "  Varekøb   bar " is "Varekøb bar". */
+const CategoryName = z
+  .string({ error: "Navnet skal være tekst." })
+  .overwrite((name) => name.replace(/\s+/g, " ").trim())
+  .min(1, "Navnet skal udfyldes.")
+  .max(60, "Navnet må højst være 60 tegn.");
+
+export const ExpenseCategoryCreate = z
+  .strictObject({ name: CategoryName, group: ExpenseGroup })
+  .openapi("ExpenseCategoryCreate");
+
+export const ExpenseCategoryUpdate = z
+  .strictObject({
+    name: CategoryName.optional(),
+    isHidden: z.boolean({ error: "Skjult skal være true eller false." }).optional(),
+  })
+  .refine((v) => Object.keys(v).length > 0, "Angiv mindst ét felt.")
+  .openapi("ExpenseCategoryUpdate");
+
+export const CategoryIdParams = z.object({
+  categoryId: Id.openapi({ param: { name: "categoryId", in: "path" } }),
+});
+
 export const IncludeHiddenQuery = z.object({
   includeHidden: z
     .preprocess((v) => (v === "true" ? true : v === "false" ? false : v), z.boolean())

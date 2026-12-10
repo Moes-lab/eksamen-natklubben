@@ -76,7 +76,9 @@ function DialogContent({
             >
               <XIcon
               />
-              <span className="sr-only">Close</span>
+              {/* Danish like the rest of the page, so a screen reader reads the name right
+                  (WCAG 3.1.2, docs/tilgaengelighed.md). */}
+              <span className="sr-only">Luk</span>
             </Button>
           </DialogPrimitive.Close>
         )}
@@ -115,7 +117,7 @@ function DialogFooter({
       {children}
       {showCloseButton && (
         <DialogPrimitive.Close asChild>
-          <Button variant="outline">Close</Button>
+          <Button variant="outline">Luk</Button>
         </DialogPrimitive.Close>
       )}
     </div>

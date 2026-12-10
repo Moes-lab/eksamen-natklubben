@@ -264,6 +264,32 @@ describe("every write operation is traced (SC-008)", () => {
       entityType: "fixed_cost",
     });
 
+    // Expense categories and goals (US8)
+    const category = await expectTraced(
+      "createExpenseCategory",
+      manager,
+      () => send(manager, "POST", "/expense-categories", { name: "Varekøb bar", group: "bar" }),
+      { status: 201, action: "create", entityType: "expense_category" },
+    );
+    await expectTraced(
+      "updateExpenseCategory",
+      manager,
+      () => send(manager, "PATCH", `/expense-categories/${category.id}`, { name: "Varekøb til bar", isHidden: true }),
+      { status: 200, action: "update", entityType: "expense_category", fields: ["name", "isHidden"] },
+    );
+    await expectTraced(
+      "deleteExpenseCategory",
+      manager,
+      () => send(manager, "DELETE", `/expense-categories/${category.id}`),
+      { status: 204, action: "delete", entityType: "expense_category" },
+    );
+    await expectTraced(
+      "replaceGoals",
+      manager,
+      () => send(manager, "PUT", "/goals", { goals: [{ weekday: 6, metric: "paying_guests", target: 550 }] }),
+      { status: 200, action: "create", entityType: "goal" },
+    );
+
     // Closing the evening once everything is registered
     for (const [source, body] of [
       ["main_bar", { status: "registered", amountOre: 4469000 }],

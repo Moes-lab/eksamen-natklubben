@@ -70,9 +70,7 @@ function MarkingForm({ day }: { day: OpeningDay }) {
   return (
     <Card role="region" aria-labelledby={`${id}-title`}>
       <CardHeader>
-        <CardTitle>
-          <h2 id={`${id}-title`}>Særlige forhold</h2>
-        </CardTitle>
+        <CardTitle id={`${id}-title`}>Særlige forhold</CardTitle>
         <CardDescription>
           Markér aftenen, hvis noget særligt kan gøre tallene skæve, fx skoleferie eller en helligdag.
           Markeringen vises, hvor aftenen vises, og aftenen kan udelades, når aftener sammenlignes.

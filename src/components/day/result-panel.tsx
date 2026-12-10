@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { TrendingDownIcon, TriangleAlertIcon } from "lucide-react";
+import { CheckIcon, TargetIcon, TrendingDownIcon, TriangleAlertIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
 import { MissingValue } from "@/components/missing-value";
 import { Money } from "@/components/money";
@@ -19,15 +19,18 @@ import {
 } from "@/components/ui/table";
 import { api, unwrap, type MissingItem } from "@/lib/api/client";
 import type { components } from "@/lib/api/schema";
-import { formatCount } from "@/lib/format";
+import { GOAL_METRIC_LABELS, capitalize, formatCount, weekdayName } from "@/lib/format";
 import { formatOre } from "@/lib/money";
 
 // The result of an opening day for the manager (US-01, US-02, FR-018–FR-020): revenue per
 // source, the evening's expenses per category, contribution, the share of the month's fixed
-// costs and the full result side by side. All numbers come from the server.
+// costs and the full result side by side, the goals for its weekday (US-09) and the bar's
+// result (US-13). All numbers come from the server.
 
 type ResultBreakdown = components["schemas"]["ResultBreakdown"];
 type RevenueLine = components["schemas"]["RevenueLine"];
+type BarFigures = components["schemas"]["BarFigures"];
+type GoalStatus = components["schemas"]["GoalStatus"];
 
 export const resultKey = (date: string) => ["result", date] as const;
 
@@ -111,6 +114,8 @@ function ResultBody({ result: r }: { result: ResultBreakdown }) {
         </Figure>
       </dl>
 
+      <GoalSection result={r} />
+
       <div className="grid gap-4 lg:grid-cols-2">
         <RevenueTable result={r} />
         <ExpenseTable result={r} />
@@ -145,7 +150,9 @@ function Figure({
 }) {
   return (
     <div className="grid content-start gap-1 rounded-lg bg-muted/50 p-3">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
+      {/* Two figures side by side on a phone: a long word may break rather than run into the
+          next figure when the user sets wider text spacing (WCAG 1.4.12). */}
+      <dt className="text-sm wrap-anywhere text-muted-foreground">{label}</dt>
       <dd data-testid={testId} className="text-lg font-semibold">
         <Money ore={ore} className="proportional-nums" />
       </dd>
@@ -255,6 +262,7 @@ function BarSection({ result: r }: { result: ResultBreakdown }) {
         <BarFigure label="Pr. betalende gæst" ore={bar.perPayingGuestOre} />
         <BarFigure label="Pr. gæst" ore={bar.perGuestOre} />
       </dl>
+      <BarResult bar={bar} />
       <p className="text-sm text-muted-foreground">
         Betalende gæster:{" "}
         <MissingValue value={r.payingGuests}>
@@ -269,13 +277,94 @@ function BarSection({ result: r }: { result: ResultBreakdown }) {
   );
 }
 
-function BarFigure({ label, ore }: { label: string; ore: number | null }) {
+function BarFigure({ label, ore, testId }: { label: string; ore: number | null; testId?: string }) {
   return (
     <div>
       <dt className="text-sm text-muted-foreground">{label}</dt>
-      <dd className="font-medium">
-        <MissingValue value={ore}>{ore === null ? null : formatOre(ore)}</MissingValue>
+      <dd data-testid={testId} className="font-medium">
+        <Money ore={ore} className="proportional-nums" />
       </dd>
     </div>
+  );
+}
+
+/**
+ * The bar's result: bar sales minus the expenses in the group Bar (US-13, FR-034). Without bar
+ * expenses there is no result to show, and it says so instead.
+ */
+function BarResult({ bar }: { bar: BarFigures }) {
+  if (bar.barExpensesOre === null) {
+    return (
+      <p data-testid="bar-result-missing" className="text-sm text-muted-foreground">
+        <span className="font-medium text-foreground">Barudgifter mangler</span> – barens resultat vises, når der er
+        registreret udgifter i gruppen Bar.
+      </p>
+    );
+  }
+  return (
+    <dl className="grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-5">
+      <BarFigure label="Barens udgifter" ore={bar.barExpensesOre} testId="bar-expenses" />
+      <BarFigure label="Barens resultat" ore={bar.barResultOre} testId="bar-result" />
+    </dl>
+  );
+}
+
+// ---- Goals for the evening's weekday (US-09, FR-032)
+
+/** A number of guests as a count, a contribution or full result in kroner. */
+function goalValue(metric: GoalStatus["metric"], value: number): string {
+  return metric === "paying_guests" ? formatCount(value) : formatOre(value);
+}
+
+function GoalSection({ result: r }: { result: ResultBreakdown }) {
+  const headingId = useId();
+  // Without goals for the weekday nothing is shown or marked.
+  if (r.goals.length === 0) return null;
+  return (
+    <div role="group" aria-labelledby={headingId} className="grid gap-2">
+      {/* "lørdag" → "Mål for lørdage": every Danish weekday ends in -dag. */}
+      <h3 id={headingId} className="font-medium">
+        Mål for {weekdayName(r.weekday)}e
+      </h3>
+      <ul className="grid gap-2 sm:grid-cols-3">
+        {r.goals.map((goal) => (
+          <li
+            key={goal.metric}
+            data-testid={`goal-${goal.metric}`}
+            className="grid content-start gap-1 rounded-lg border border-border p-3"
+          >
+            <span className="text-sm text-muted-foreground">{capitalize(GOAL_METRIC_LABELS[goal.metric])}</span>
+            <span className="font-medium">
+              <MissingValue value={goal.actual}>
+                {goal.actual === null ? null : goalValue(goal.metric, goal.actual)}
+              </MissingValue>
+              <span className="font-normal text-muted-foreground"> · mål {goalValue(goal.metric, goal.target)}</span>
+            </span>
+            <GoalMark goal={goal} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Below the goal: an icon and the words "Under mål" – never colour alone. A missing figure is not judged. */
+function GoalMark({ goal }: { goal: GoalStatus }) {
+  if (goal.isBelow) {
+    return (
+      <span className="flex items-center gap-1 text-sm font-medium">
+        <TargetIcon aria-hidden className="size-4" />
+        Under mål
+      </span>
+    );
+  }
+  if (goal.actual === null) {
+    return <span className="text-sm text-muted-foreground">Kan ikke vurderes, før tallet er registreret</span>;
+  }
+  return (
+    <span className="flex items-center gap-1 text-sm text-muted-foreground">
+      <CheckIcon aria-hidden className="size-4" />
+      Målet er nået
+    </span>
   );
 }

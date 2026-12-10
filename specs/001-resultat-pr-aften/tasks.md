@@ -338,21 +338,21 @@ barens resultat (US-08, US-09, US-10, US-13).
 
 ### Tests for User Story 8
 
-- [ ] T134 [P] [US8] Integration test i tests/integration/categories.test.ts: en ny kategori kan bruges med det samme; `deleteExpenseCategory` for en brugt eller seedet kategori giver 409 "Kategorien er brugt og kan kun skjules"; en skjult kategori kan ikke vælges til nye udgifter, og gamle udgifter beholder den
-- [ ] T135 [P] [US8] Integration test i tests/integration/goals.test.ts: `replaceGoals` og `listGoals`; `getPeriodReport` sætter `belowGoal` og `getResult` `goals` kun, når der er mål (quickstart V11: 520 betalende under målet 550); en tom liste fjerner alle mål
-- [ ] T136 [P] [US8] Integration test i tests/integration/export.test.ts: `exportMonth` giver UTF-8 med BOM, semikolon, decimalkomma, én linje pr. åbningsdag og en totallinje med kolonnerne fra kontrakten, `Content-Disposition` med natklubben-2026-01.csv, og totallinjen svarer til `getPeriodReport` for måneden
-- [ ] T137 [P] [US8] Integration test i tests/integration/bar-result.test.ts: barens resultat 47.910,25 for aftenen med 15.000,00 i gruppen `bar` (quickstart V11), og uden barudgifter er `barResultOre` null (FR-034)
+- [X] T134 [P] [US8] Integration test i tests/integration/categories.test.ts: en ny kategori kan bruges med det samme; `deleteExpenseCategory` for en brugt eller seedet kategori giver 409 "Kategorien er brugt og kan kun skjules"; en skjult kategori kan ikke vælges til nye udgifter, og gamle udgifter beholder den
+- [X] T135 [P] [US8] Integration test i tests/integration/goals.test.ts: `replaceGoals` og `listGoals`; `getPeriodReport` sætter `belowGoal` og `getResult` `goals` kun, når der er mål (quickstart V11: 520 betalende under målet 550); en tom liste fjerner alle mål
+- [X] T136 [P] [US8] Integration test i tests/integration/export.test.ts: `exportMonth` giver UTF-8 med BOM, semikolon, decimalkomma, én linje pr. åbningsdag og en totallinje med kolonnerne fra kontrakten, `Content-Disposition` med natklubben-2026-01.csv, og totallinjen svarer til `getPeriodReport` for måneden
+- [X] T137 [P] [US8] Integration test i tests/integration/bar-result.test.ts: barens resultat 47.910,25 for aftenen med 15.000,00 i gruppen `bar` (quickstart V11), og uden barudgifter er `barResultOre` null (FR-034)
 
 ### Implementation for User Story 8
 
-- [ ] T138 [US8] Udvid src/server/repositories/expense-category.repository.ts, opret src/server/services/expense-category.service.ts (opret, omdøb, skjul og slet kun ubrugte og ikke-seedede, ellers ConflictError, med historik) og tilføj `createExpenseCategory`, `updateExpenseCategory` og `deleteExpenseCategory` i src/app/api/[[...route]]/_controllers/expense-categories.ts (data-model.md: expense_categories.name, expense_categories.is_hidden, expense_categories.is_system)
-- [ ] T139 [US8] Opret src/server/db/schema/goals.ts med tabellen goals (data-model.md: goals.id, goals.weekday, goals.metric, goals.target, goals.updated_by, goals.created_at, goals.updated_at), eksportér den i src/server/db/schema/index.ts og generér drizzle/0002_maal.sql med `npm run db:generate -- --name maal`
-- [ ] T140 [US8] Opret src/server/repositories/goal.repository.ts, src/server/services/goal.service.ts (list og erstat alle i én transaktion med historik) og src/app/api/[[...route]]/_controllers/goals.ts med `listGoals` og `replaceGoals`
-- [ ] T141 [US8] Udfyld `belowGoal` i `getPeriodReport` og `goals` i `getResult` ud fra målene i src/server/services/calc/result.ts og src/server/services/result.service.ts (data-model.md: goals.weekday, goals.metric, goals.target)
-- [ ] T142 [US8] Beregn `barExpensesOre` og `barResultOre` i src/server/services/calc/result.ts efter data-model.md, Beregnede værdier (Barens resultat), og vis barens resultat eller "Barudgifter mangler" i src/components/day/result-panel.tsx (FR-034)
-- [ ] T143 [US8] Opret src/server/services/export.service.ts (CSV-rækker og totallinje via `computePeriodTotals`, UTF-8 med BOM, semikolon, decimalkomma og én kolonne pr. udgiftskategori) og tilføj `exportMonth` i src/app/api/[[...route]]/_controllers/reports.ts
-- [ ] T144 [P] [US8] Opret src/app/(app)/indstillinger/kategorier/page.tsx (opret, omdøb, skjul, vis og slet ubrugte) og src/app/(app)/indstillinger/maal/page.tsx (mål pr. ugedag for betalende gæster, dækningsbidrag og fuldt resultat)
-- [ ] T145 [US8] Vis "under mål" i src/components/day-table.tsx og tilføj knappen "Eksportér måned" i src/app/(app)/dashboard/page.tsx
+- [X] T138 [US8] Udvid src/server/repositories/expense-category.repository.ts, opret src/server/services/expense-category.service.ts (opret, omdøb, skjul og slet kun ubrugte og ikke-seedede, ellers ConflictError, med historik) og tilføj `createExpenseCategory`, `updateExpenseCategory` og `deleteExpenseCategory` i src/app/api/[[...route]]/_controllers/expense-categories.ts (data-model.md: expense_categories.name, expense_categories.is_hidden, expense_categories.is_system)
+- [X] T139 [US8] Opret src/server/db/schema/goals.ts med tabellen goals (data-model.md: goals.id, goals.weekday, goals.metric, goals.target, goals.updated_by, goals.created_at, goals.updated_at), eksportér den i src/server/db/schema/index.ts og generér drizzle/0002_maal.sql med `npm run db:generate -- --name maal`
+- [X] T140 [US8] Opret src/server/repositories/goal.repository.ts, src/server/services/goal.service.ts (list og erstat alle i én transaktion med historik) og src/app/api/[[...route]]/_controllers/goals.ts med `listGoals` og `replaceGoals`
+- [X] T141 [US8] Udfyld `belowGoal` i `getPeriodReport` og `goals` i `getResult` ud fra målene i src/server/services/calc/result.ts og src/server/services/result.service.ts (data-model.md: goals.weekday, goals.metric, goals.target)
+- [X] T142 [US8] Beregn `barExpensesOre` og `barResultOre` i src/server/services/calc/result.ts efter data-model.md, Beregnede værdier (Barens resultat), og vis barens resultat eller "Barudgifter mangler" i src/components/day/result-panel.tsx (FR-034)
+- [X] T143 [US8] Opret src/server/services/export.service.ts (CSV-rækker og totallinje via `computePeriodTotals`, UTF-8 med BOM, semikolon, decimalkomma og én kolonne pr. udgiftskategori) og tilføj `exportMonth` i src/app/api/[[...route]]/_controllers/reports.ts
+- [X] T144 [P] [US8] Opret src/app/(app)/indstillinger/kategorier/page.tsx (opret, omdøb, skjul, vis og slet ubrugte) og src/app/(app)/indstillinger/maal/page.tsx (mål pr. ugedag for betalende gæster, dækningsbidrag og fuldt resultat)
+- [X] T145 [US8] Vis "under mål" i src/components/day-table.tsx og tilføj knappen "Eksportér måned" i src/app/(app)/dashboard/page.tsx
 
 **Checkpoint**: quickstart V11 består, og T134–T137 er grønne.
 
@@ -362,13 +362,13 @@ barens resultat (US-08, US-09, US-10, US-13).
 
 **Purpose**: Klar til drift (constitution V, SC-003, SC-009, SC-010).
 
-- [ ] T146 Slå fuldstændighedstjekket til i tests/contract/openapi-contract.test.ts: alle 54 operationer i contracts/openapi.yaml skal findes i det genererede dokument
-- [ ] T147 [P] Opret scripts/perf.ts, der opretter 156 åbningsdage med indtægter, gæstetal og udgifter via API'et mod den kørende stak, måler `getResult` og `getPeriodReport` 10 gange hver, fejler over 2 sekunder og skriver test-results/perf.json (SC-003)
-- [ ] T148 [P] Opret scripts/backup.sh, scripts/backup.ps1, scripts/restore.sh og scripts/restore.ps1 med kommandoerne fra quickstart.md V13 (research R-17)
-- [ ] T149 [P] Gennemfør og dokumentér OWASP Top 10-gennemgangen (A01–A10) i docs/security-review.md med fund og rettelser, indtil der er 0 åbne fund (constitution IV, SC-010)
-- [ ] T150 [P] Opdater README.md med kort start-, test- og backupvejledning og links til specs/001-resultat-pr-aften/quickstart.md, plan.md og contracts/
-- [ ] T151 Gennemgå tilgængeligheden i `src/app/(app)/**` og `src/components/**`: labels på felter, fokusrækkefølge, tastaturbetjening, kontrast, og at tab og "mangler" aldrig kun vises med farve
-- [ ] T152 Kør quickstart.md V1–V13 på en ren maskine og gem resultatet pr. scenarie, ydelsesmålingen fra T147 og datoen for den afprøvede gendannelse i docs/testresultater.md (SC-009)
+- [X] T146 Slå fuldstændighedstjekket til i tests/contract/openapi-contract.test.ts: alle 54 operationer i contracts/openapi.yaml skal findes i det genererede dokument
+- [X] T147 [P] Opret scripts/perf.ts, der opretter 156 åbningsdage med indtægter, gæstetal og udgifter via API'et mod den kørende stak, måler `getResult` og `getPeriodReport` 10 gange hver, fejler over 2 sekunder og skriver test-results/perf.json (SC-003)
+- [X] T148 [P] Opret scripts/backup.sh, scripts/backup.ps1, scripts/restore.sh og scripts/restore.ps1 med kommandoerne fra quickstart.md V13 (research R-17)
+- [X] T149 [P] Gennemfør og dokumentér OWASP Top 10-gennemgangen (A01–A10) i docs/security-review.md med fund og rettelser, indtil der er 0 åbne fund (constitution IV, SC-010)
+- [X] T150 [P] Opdater README.md med kort start-, test- og backupvejledning og links til specs/001-resultat-pr-aften/quickstart.md, plan.md og contracts/
+- [X] T151 Gennemgå tilgængeligheden i `src/app/(app)/**` og `src/components/**`: labels på felter, fokusrækkefølge, tastaturbetjening, kontrast, og at tab og "mangler" aldrig kun vises med farve
+- [X] T152 Kør quickstart.md V1–V13 på en ren maskine og gem resultatet pr. scenarie, ydelsesmålingen fra T147 og datoen for den afprøvede gendannelse i docs/testresultater.md (SC-009)
 - [ ] T153 Gennemfør brugertesten med én testperson pr. rolle (SC-002: hel aften på højst 10 minutter målt med stopur; SC-004: hovedopgaven uden hjælp efter højst 10 minutters introduktion) og dokumentér den i docs/brugertest.md
 - [ ] T154 Afsluttende kontrol: alle test er grønne i CI, branch protection på main kræver jobbene test og e2e, der er 0 kendte åbne fejl, `git check-ignore .env` udskriver `.env`, og der er ingen hemmeligheder i docker-compose.yml, .env.example eller git-historikken (SC-010, quickstart.md afsnit 8)
 

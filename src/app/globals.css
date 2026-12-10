@@ -48,6 +48,14 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
+/*
+ * Contrast (docs/tilgaengelighed.md, WCAG 1.4.3 and 1.4.11). Changed from the shadcn defaults:
+ * --muted-foreground keeps muted text at 4.5:1 on --muted, --destructive keeps the destructive
+ * button's text at 4.5:1 on its own tint (also in dark mode in a dialog's footer), and --ring
+ * gives the focus indicator 3:1 against the background: in light mode through the full-colour
+ * border, in dark mode through the half-transparent ring alone, since an outline button keeps
+ * its dark border when it has focus.
+ */
 :root {
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);
@@ -60,13 +68,13 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  --muted-foreground: oklch(0.52 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  --destructive: oklch(0.505 0.213 27.518);
   --border: oklch(0.922 0 0);
   --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
+  --ring: oklch(0.556 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -98,10 +106,10 @@
   --muted-foreground: oklch(0.708 0 0);
   --accent: oklch(0.269 0 0);
   --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
+  --destructive: oklch(0.808 0.114 19.571);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
+  --ring: oklch(0.87 0 0);
   --chart-1: oklch(0.87 0 0);
   --chart-2: oklch(0.556 0 0);
   --chart-3: oklch(0.439 0 0);
@@ -118,13 +126,17 @@
 }
 
 @layer base {
+  /* The browser's own focus outline (links without a focus style) uses the full ring colour. */
   * {
-    @apply border-border outline-ring/50;
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
   }
   html {
     @apply font-sans;
+    /* The sticky header's height (measured by AppShell) plus a little air: the browser scrolls a
+       focused element below the header instead of under it (WCAG 2.4.11, technique C43). */
+    scroll-padding-top: calc(var(--header-height, 0px) + 0.5rem);
   }
 }

@@ -388,7 +388,7 @@ export function OpeningDayForm({
       </div>
 
       <div className="grid gap-3">
-        <h2 className="text-lg font-semibold">Events</h2>
+        <h3 className="text-lg font-semibold">Events</h3>
         {events.length === 0 ? <p className="text-sm text-muted-foreground">Ingen events tilføjet endnu.</p> : null}
         {events.map((draft, index) => (
           <EventEditor

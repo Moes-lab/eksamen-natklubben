@@ -1,4 +1,4 @@
-import { TrendingDownIcon } from "lucide-react";
+import { TargetIcon, TrendingDownIcon } from "lucide-react";
 import Link from "next/link";
 import { Money } from "@/components/money";
 import { Badge } from "@/components/ui/badge";
@@ -12,15 +12,24 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import type { components } from "@/lib/api/schema";
-import { EVENT_TYPE_LABELS, SPECIAL_CONDITION_LABELS, formatDate, weekdayName } from "@/lib/format";
+import {
+  EVENT_TYPE_LABELS,
+  GOAL_METRIC_LABELS,
+  SPECIAL_CONDITION_LABELS,
+  formatDate,
+  weekdayName,
+} from "@/lib/format";
 
 // One row per opening day in the period (US-03, FR-021) and the totals at the bottom. It is
-// also the table view of the charts: every value they draw stands here as text.
+// also the table view of the charts: every value they draw stands here as text. An evening
+// below a goal for its weekday is marked "Under mål" (US-09, FR-032). The status stands right
+// after the events, so a loss or a missed goal shows without scrolling the table sideways.
 
 type PeriodDay = components["schemas"]["PeriodDay"];
 type PeriodTotals = components["schemas"]["PeriodTotals"];
 
 export function DayTable({ days, totals }: { days: PeriodDay[]; totals: PeriodTotals }) {
+  const belowGoalCount = days.filter((day) => day.belowGoal.length > 0).length;
   return (
     <Table aria-label="Åbningsdage i perioden">
       <TableHeader>
@@ -28,6 +37,7 @@ export function DayTable({ days, totals }: { days: PeriodDay[]; totals: PeriodTo
           <TableHead>Dato</TableHead>
           <TableHead>Ugedag</TableHead>
           <TableHead>Events</TableHead>
+          <TableHead>Status</TableHead>
           <TableHead className="text-right">Entré</TableHead>
           <TableHead className="text-right">Barsalg</TableHead>
           <TableHead className="text-right">Garderobe</TableHead>
@@ -38,7 +48,6 @@ export function DayTable({ days, totals }: { days: PeriodDay[]; totals: PeriodTo
           <TableHead className="text-right">Fuldt resultat</TableHead>
           <TableHead className="text-right">Bar pr. betalende gæst</TableHead>
           <TableHead className="text-right">Bar pr. gæst</TableHead>
-          <TableHead>Status</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -53,6 +62,9 @@ export function DayTable({ days, totals }: { days: PeriodDay[]; totals: PeriodTo
             <TableCell className="min-w-48 whitespace-normal">
               <Events events={day.events} />
             </TableCell>
+            <TableCell className="min-w-40 whitespace-normal">
+              <Status day={day} />
+            </TableCell>
             <AmountCell ore={day.entranceOre} />
             <AmountCell ore={day.barOre} />
             <AmountCell ore={day.wardrobeOre} />
@@ -65,9 +77,6 @@ export function DayTable({ days, totals }: { days: PeriodDay[]; totals: PeriodTo
             <TableCell data-testid="bar-per-guest" className="text-right">
               <Money ore={day.barPerGuestOre} />
             </TableCell>
-            <TableCell>
-              <Status day={day} />
-            </TableCell>
           </TableRow>
         ))}
       </TableBody>
@@ -75,6 +84,14 @@ export function DayTable({ days, totals }: { days: PeriodDay[]; totals: PeriodTo
         <TableRow>
           <TableCell colSpan={3}>
             I alt ({totals.openingDayCount} {totals.openingDayCount === 1 ? "åbningsdag" : "åbningsdage"})
+          </TableCell>
+          <TableCell>
+            {[
+              totals.lossDayCount > 0 ? `${totals.lossDayCount} med tab` : null,
+              belowGoalCount > 0 ? `${belowGoalCount} under mål` : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </TableCell>
           <AmountCell ore={totals.entranceOre} />
           <AmountCell ore={totals.barOre} />
@@ -86,9 +103,6 @@ export function DayTable({ days, totals }: { days: PeriodDay[]; totals: PeriodTo
           <AmountCell ore={totals.fullResultOre} />
           <AmountCell ore={totals.barPerPayingGuestOre} />
           <AmountCell ore={totals.barPerGuestOre} />
-          <TableCell>
-            {totals.lossDayCount > 0 ? `${totals.lossDayCount} med tab` : null}
-          </TableCell>
         </TableRow>
       </TableFooter>
     </Table>
@@ -130,10 +144,24 @@ function Status({ day }: { day: PeriodDay }) {
           Tab
         </span>
       ) : null}
+      {day.belowGoal.length > 0 ? <BelowGoal metrics={day.belowGoal} /> : null}
       {day.isProvisional ? <Badge variant="outline">Foreløbig</Badge> : null}
       {day.specialCondition ? (
         <Badge variant="secondary">{SPECIAL_CONDITION_LABELS[day.specialCondition]}</Badge>
       ) : null}
     </div>
+  );
+}
+
+/** Below a goal is marked with an icon and the words "Under mål" and which goal – not colour alone. */
+function BelowGoal({ metrics }: { metrics: PeriodDay["belowGoal"] }) {
+  return (
+    <span data-testid="below-goal" className="inline-flex flex-wrap items-center gap-x-1 font-medium">
+      <TargetIcon aria-hidden className="size-4" />
+      Under mål{" "}
+      <span className="font-normal text-muted-foreground">
+        ({metrics.map((metric) => GOAL_METRIC_LABELS[metric]).join(", ")})
+      </span>
+    </span>
   );
 }

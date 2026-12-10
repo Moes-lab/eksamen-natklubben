@@ -34,6 +34,11 @@ export type MonthFixedCosts = {
   openingDayDates: readonly string[];
 };
 
+export type GoalMetric = "paying_guests" | "contribution" | "full_result";
+
+/** A goal for a weekday (data-model.md: goals). */
+export type GoalTarget = { weekday: number; metric: GoalMetric; target: number };
+
 export type DayResultInput = {
   date: string;
   status: "planned" | "closed";
@@ -42,6 +47,8 @@ export type DayResultInput = {
   /** The sum per category, in the order they are shown */
   expensesByCategory: readonly CategoryTotal[];
   month: MonthFixedCosts;
+  /** All goals; the ones for the day's weekday are compared (US-09, FR-032). None = no goals. */
+  goals?: readonly GoalTarget[];
 };
 
 export type RevenueLine = {
@@ -56,12 +63,13 @@ export type BarFigures = {
   barSalesOre: number | null;
   perPayingGuestOre: number | null;
   perGuestOre: number | null;
-  /** Bar expenses and the bar's result come with US8 (FR-034, task T142) */
+  /** Σ expenses in the group `bar`; null when there are none (FR-034) */
   barExpensesOre: number | null;
+  /** Bar sales − bar expenses; null when either is missing (FR-034). May be negative. */
   barResultOre: number | null;
 };
 
-export type GoalMetric = "paying_guests" | "contribution" | "full_result";
+/** A goal of the day's weekday with the day's own figure; a missing figure is never below. */
 export type GoalStatus = { metric: GoalMetric; target: number; actual: number | null; isBelow: boolean };
 
 export type DayResult = {
@@ -86,7 +94,7 @@ export type DayResult = {
   payingGuests: number | null;
   totalGuests: number | null;
   bar: BarFigures;
-  /** Goals come with US8 (task T141) */
+  /** The goals of the weekday in the order paying guests, contribution, full result */
   goals: GoalStatus[];
 };
 
@@ -142,6 +150,26 @@ function missingItems(input: DayResultInput, hasStaffExpense: boolean): MissingI
   ];
 }
 
+const GOAL_METRICS: readonly GoalMetric[] = ["paying_guests", "contribution", "full_result"];
+
+/**
+ * The goals of the weekday compared with the day's own figures (US-09, FR-032): below when
+ * the figure is less than the target. A goal that is met exactly is not below, and a missing
+ * figure is never below.
+ */
+function goalStatuses(
+  goals: readonly GoalTarget[],
+  weekday: number,
+  actuals: Record<GoalMetric, number | null>,
+): GoalStatus[] {
+  return GOAL_METRICS.flatMap((metric) => {
+    const goal = goals.find((g) => g.weekday === weekday && g.metric === metric);
+    if (!goal) return [];
+    const actual = actuals[metric];
+    return [{ metric, target: goal.target, actual, isBelow: actual !== null && actual < goal.target }];
+  });
+}
+
 /** The result of one opening day, computed from the newest figures (research R-13). */
 export function computeDayResult(input: DayResultInput): DayResult {
   const revenue = revenueTotal(input.revenues);
@@ -166,9 +194,17 @@ export function computeDayResult(input: DayResultInput): DayResult {
   const payingGuests = input.guestCounts?.paying ?? null;
   const totalGuests = guestTotal(input.guestCounts);
 
+  // The bar's result (FR-034): missing without expenses in the group `bar`, so the bar
+  // sales are never shown as if they were the result.
+  const barRows = expensesByCategory.filter((e) => e.category.group === "bar");
+  const barExpensesOre = barRows.length > 0 ? sum(barRows.map((e) => e.amountOre)) : null;
+  const barResultOre = barExpensesOre === null || barSalesOre === null ? null : barSalesOre - barExpensesOre;
+
+  const weekday = isoWeekday(input.date);
+
   return {
     date: input.date,
-    weekday: isoWeekday(input.date),
+    weekday,
     status: input.status,
     isProvisional: revenue.isProvisional || !hasStaffExpense,
     missing: missingItems(input, hasStaffExpense),
@@ -192,10 +228,14 @@ export function computeDayResult(input: DayResultInput): DayResult {
       barSalesOre,
       perPayingGuestOre: perGuest(barSalesOre, payingGuests),
       perGuestOre: perGuest(barSalesOre, totalGuests),
-      barExpensesOre: null,
-      barResultOre: null,
+      barExpensesOre,
+      barResultOre,
     },
-    goals: [],
+    goals: goalStatuses(input.goals ?? [], weekday, {
+      paying_guests: payingGuests,
+      contribution: contributionOre,
+      full_result: fullResultOre,
+    }),
   };
 }
 

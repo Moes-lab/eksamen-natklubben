@@ -181,6 +181,8 @@ export default function ComparePage() {
 
 /** A tab's panel takes focus from the tab list, so it shows the focus ring. */
 const PANEL_CLASS = "rounded-lg text-base focus-visible:ring-[3px] focus-visible:ring-ring/50";
+/** A tab is as tall as its row, not as the whole list, so a second row of tabs fits in the list. */
+const TAB_CLASS = "h-auto min-h-9 px-3";
 
 function Compare({ manager }: { manager: boolean }) {
   const [params, setParams] = useUrlParams();
@@ -195,14 +197,19 @@ function Compare({ manager }: { manager: boolean }) {
           onValueChange={(view) => setParams({ view: view === DEFAULT_VIEW ? null : view })}
           className="gap-4"
         >
-          <TabsList aria-label="Visning" className="w-full group-data-[orientation=horizontal]/tabs:h-11 sm:w-fit">
-            <TabsTrigger value="side-by-side" className="px-3">
+          {/* The tabs wrap onto a second row when they do not fit – on a narrow screen with wider
+              text spacing – instead of making the page scroll sideways (WCAG 1.4.12). */}
+          <TabsList
+            aria-label="Visning"
+            className="min-h-11 w-full flex-wrap group-data-[orientation=horizontal]/tabs:h-auto sm:w-fit"
+          >
+            <TabsTrigger value="side-by-side" className={TAB_CLASS}>
               Side om side
             </TabsTrigger>
-            <TabsTrigger value="before-after" className="px-3">
+            <TabsTrigger value="before-after" className={TAB_CLASS}>
               Før/efter
             </TabsTrigger>
-            <TabsTrigger value="staffing" className="px-3">
+            <TabsTrigger value="staffing" className={TAB_CLASS}>
               Bemanding
             </TabsTrigger>
           </TabsList>

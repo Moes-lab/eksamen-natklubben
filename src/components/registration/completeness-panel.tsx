@@ -132,9 +132,7 @@ export function CompletenessPanel({ date }: { date: string }) {
   return (
     <Card role="region" aria-labelledby={headingId}>
       <CardHeader>
-        <CardTitle>
-          <h2 id={headingId}>Hvad mangler</h2>
-        </CardTitle>
+        <CardTitle id={headingId}>Hvad mangler</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-4">
         {completeness.isPending ? (

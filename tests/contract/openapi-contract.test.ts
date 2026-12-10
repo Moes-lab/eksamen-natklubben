@@ -44,11 +44,17 @@ beforeAll(async () => {
 });
 
 describe("generated OpenAPI document matches contracts/openapi.yaml (research R-15)", () => {
-  it("generates at least the auth, opening day, event and directory operations", () => {
-    const ids = operations(generated).map((o) => o.op.operationId);
-    for (const id of ["login", "logout", "getCurrentUser", "searchOpeningDays", "addEvent", "listDjs"]) {
-      expect(ids).toContain(id);
-    }
+  // Completeness (T146): with all stories built, every operation in the contract must be
+  // generated – an operation in the contract that the API lacks fails here.
+  it("generates all 54 operations in the contract", () => {
+    const generatedIds = new Set(operations(generated).map((o) => o.op.operationId));
+    const contractOps = operations(contract);
+    const missing = contractOps
+      .filter((c) => !generatedIds.has(c.op.operationId))
+      .map((c) => `${c.method.toUpperCase()} ${c.path} (${c.op.operationId})`);
+    expect(contractOps).toHaveLength(54);
+    expect(missing, "operations in the contract that the API does not generate").toEqual([]);
+    expect(operations(generated)).toHaveLength(contractOps.length);
   });
 
   it("every generated operation exists in the contract with the same details", () => {
