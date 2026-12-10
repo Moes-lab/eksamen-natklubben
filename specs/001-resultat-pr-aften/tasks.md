@@ -374,6 +374,20 @@ barens resultat (US-08, US-09, US-10, US-13).
 
 ---
 
+## Phase 12: Demodata
+
+**Purpose**: En tom installation kan fyldes med realistiske, opdigtede data, så alle skærme
+(dashboard, aftener, resultat, statistik, hvad mangler, planlægning) kan vises og afprøves uden at
+taste en hel sæson ind. Demodata er slået fra som standard og indsættes kun i en database uden
+åbningsdage.
+
+- [ ] T155 Opret src/server/db/demo-seed.ts med `seedDemo(db, { today, password })`, der deterministisk indsætter demobrugere (én pr. rolle og én deaktiveret), arrangører, DJ'er, ekstra udgiftskategorier (`bar`, `staff`, `other`, `fixed`), åbningsdage torsdag–lørdag i de seneste tre hele måneder og indeværende måned (afsluttede og komplette, med indtægter, gæstetal, kasseopgørelse, night report og udgifter), de seneste aftener som planlagte og ufuldstændige, kommende planlagte aftener, faste udgifter pr. måned og mål for torsdag–lørdag. Springer over, hvis der findes åbningsdage (data-model.md: alle tabeller undtagen audit_log og sessions)
+- [ ] T156 Kør `seedDemo` fra src/instrumentation.ts efter seed og første manager, når `SEED_DEMO_DATA=true`, og tilføj `SEED_DEMO_DATA` og `DEMO_USER_PASSWORD` i docker-compose.yml og .env.example (research R-05)
+- [ ] T157 [P] Integration test i tests/integration/demo-seed.test.ts: alle afsluttede demodage er komplette ifølge `getCompleteness`, de ufuldstændige kan ikke afsluttes, beløb og gæstetal overholder databasens CHECK-regler, og en ny kørsel indsætter intet
+- [ ] T158 [P] Beskriv demodata i README.md og quickstart.md (afsnit 5): hvordan de slås til, hvilke brugere der oprettes, og at de ikke må bruges i drift
+
+---
+
 ## Dækning af P1-acceptkriterier (constitution V)
 
 | Story | Scenarier i spec.md | Test |
