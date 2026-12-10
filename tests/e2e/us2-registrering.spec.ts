@@ -3,6 +3,7 @@
 // back when the page is opened again. "Afslut aften" belongs to US6 and is not used.
 import { expect, test, type Page } from "@playwright/test";
 import {
+  baseURL,
   createOpeningDay,
   createReadyUser,
   loginAsManager,
@@ -103,4 +104,35 @@ test("shift manager registers the night and reopens its report", async ({ page }
   await expect(page.getByTestId("guests-total")).toHaveText("675");
   await expect(page.getByLabel("Betalende gæster", { exact: true })).toHaveValue("600");
   await expect(page.getByLabel("Kassedifference")).toHaveValue("165,00");
+});
+
+test("an open manager dashboard receives a shift manager's saved report", async ({ browser, page }, testInfo) => {
+  const date = openingDate(specMonth(1), testInfo.project.name === "desktop" ? 20 : 21);
+  const manager = await loginAsManager();
+  await createOpeningDay(manager, { date });
+  const password = await createReadyUser(manager, SHIFT_MANAGER);
+  const dashboard = await browser.newPage({ baseURL, storageState: await manager.storageState() });
+  await manager.dispose();
+
+  try {
+    await logIn(page, SHIFT_MANAGER.username, password);
+    await page.goto(`/aftener/${date}/night-report`);
+    const narrative = `Rapport fra vagten ${Date.now()}`;
+    await page.getByLabel("Aftenens forløb").fill(narrative);
+    await page.getByRole("radiogroup", { name: "Stemning" }).getByRole("radio", { name: "4" }).click();
+
+    await dashboard.goto(`/dashboard?from=${date}&to=${date}`);
+    const row = dashboard.getByRole("row").filter({ has: dashboard.getByRole("link", { name: date.split("-").reverse().join(".") }) });
+    await expect(row).toBeVisible();
+    await expect(row).not.toContainText(narrative);
+    await page.getByRole("button", { name: "Gem night report" }).click();
+    await expect(page.getByText("Night report gemt.")).toBeVisible();
+
+    await expect(row).toContainText(narrative, { timeout: 15_000 });
+    await expect(row).toContainText("Stemning 4/5");
+    await row.getByRole("link", { name: /Åbn night report/ }).click();
+    await expect(dashboard.getByLabel("Aftenens forløb")).toHaveValue(narrative);
+  } finally {
+    await dashboard.close();
+  }
 });

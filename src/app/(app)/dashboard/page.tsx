@@ -117,6 +117,8 @@ function Dashboard() {
     placeholderData: keepPreviousData,
     // The figures are read on every visit (research R-13).
     staleTime: 0,
+    // A manager can keep the dashboard open while staff register the evening in another session.
+    refetchInterval: 10_000,
   });
 
   return (

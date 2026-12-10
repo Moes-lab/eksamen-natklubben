@@ -81,6 +81,11 @@ export const PeriodDay = z
     date: IsoDate,
     weekday: Weekday,
     events: z.array(EventBrief),
+    nightReport: z.object({
+      updatedAt: z.iso.datetime(),
+      moodScore: z.number().int().min(1).max(5).nullable(),
+      narrativePreview: z.string().max(120).nullable(),
+    }).nullable(),
     specialCondition: SpecialCondition.nullable(),
     isProvisional: z.boolean(),
     entranceOre: NullableAmountOre,

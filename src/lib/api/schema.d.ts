@@ -1244,6 +1244,12 @@ export interface components {
         PeriodDay: {
             date: components["schemas"]["IsoDate"];
             weekday: components["schemas"]["Weekday"];
+            nightReport: {
+                /** Format: date-time */
+                updatedAt: string;
+                moodScore: number | null;
+                narrativePreview: string | null;
+            } | null;
             events: components["schemas"]["EventBrief"][];
             specialCondition: components["schemas"]["SpecialCondition"] | null;
             isProvisional: boolean;

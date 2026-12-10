@@ -30,6 +30,7 @@ export type PeriodFilter = ReportFilter;
 export type PeriodDayView = {
   date: string;
   weekday: number;
+  nightReport: { updatedAt: string; moodScore: number | null; narrativePreview: string | null } | null;
   events: ReportDay["events"];
   specialCondition: ReportDay["specialCondition"];
   isProvisional: boolean;
@@ -87,6 +88,7 @@ function toPeriodDay(day: ReportDay, r: DayResult): PeriodDayView {
     date: r.date,
     weekday: r.weekday,
     events: day.events,
+    nightReport: day.nightReport ? { ...day.nightReport, updatedAt: day.nightReport.updatedAt.toISOString() } : null,
     specialCondition: day.specialCondition,
     isProvisional: r.isProvisional,
     entranceOre: r.entranceOre,
