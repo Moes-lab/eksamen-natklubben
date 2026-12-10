@@ -2091,6 +2091,7 @@ components:
       required:
         - date
         - weekday
+        - nightReport
         - events
         - specialCondition
         - isProvisional
@@ -2111,6 +2112,15 @@ components:
       properties:
         date: { $ref: '#/components/schemas/IsoDate' }
         weekday: { $ref: '#/components/schemas/Weekday' }
+        nightReport:
+          oneOf:
+            - type: object
+              required: [updatedAt, moodScore, narrativePreview]
+              properties:
+                updatedAt: { type: string, format: date-time }
+                moodScore: { type: [integer, 'null'], minimum: 1, maximum: 5 }
+                narrativePreview: { type: [string, 'null'], maxLength: 120 }
+            - { type: 'null' }
         events:
           type: array
           items: { $ref: '#/components/schemas/EventBrief' }

@@ -8,6 +8,7 @@ import {
   fixedCosts,
   guestCounts,
   openingDays,
+  nightReports,
   organizers,
   revenues,
 } from "@/server/db/schema";
@@ -45,6 +46,7 @@ export type ReportDay = {
   date: string;
   status: OpeningDayStatus;
   specialCondition: SpecialCondition | null;
+  nightReport: { updatedAt: Date; moodScore: number | null; narrativePreview: string | null } | null;
   events: { id: number; name: string; type: EventType; organizer: { id: number; name: string } | null }[];
   revenues: { source: RevenueSource; status: RevenueStatus; amountOre: number | null; missingReason: string | null }[];
   guestCounts: {
@@ -115,8 +117,14 @@ export const reportRepository = {
           date: openingDays.date,
           status: openingDays.status,
           specialCondition: openingDays.specialCondition,
+          nightReport: {
+            updatedAt: nightReports.updatedAt,
+            moodScore: nightReports.moodScore,
+            narrativePreview: sql<string | null>`left(${nightReports.narrative}, 120)`,
+          },
         })
         .from(openingDays)
+        .leftJoin(nightReports, eq(nightReports.openingDayId, openingDays.id))
         .where(
           and(
             gte(openingDays.date, filter.from),
@@ -211,6 +219,7 @@ export const reportRepository = {
         date: d.date,
         status: d.status,
         specialCondition: d.specialCondition,
+        nightReport: d.nightReport,
         events: (eventsByDay.get(d.id) ?? []).map((e) => ({
           id: e.id,
           name: e.name,

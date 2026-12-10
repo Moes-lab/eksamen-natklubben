@@ -144,6 +144,7 @@ function managerPages(): string[] {
     "/aftener/ny",
     `/aftener/${DATE}`,
     `/aftener/${DATE}/registrering`,
+    `/aftener/${DATE}/night-report`,
     `/aftener/${DATE}/udgifter`,
     `/aftener/${DATE}/historik`,
     "/arrangorer",
@@ -226,6 +227,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await measure(page.getByRole("link", { name: "Aftener", exact: true }), "menulink");
       await measure(page.getByLabel("Betalende gæster", { exact: true }), "tekstfelt");
       await measure(page.getByRole("button", { name: "Gem gæstetal" }), "knap");
+      await page.getByRole("link", { name: "Åbn night report" }).click();
       await measure(page.getByRole("radiogroup", { name: "Stemning" }).getByRole("radio").first(), "valgknap");
       await openAsManager(page, "/indstillinger/brugere");
       await measure(
@@ -294,6 +296,7 @@ test("hver side har sin egen titel", async ({ page }) => {
     ["/aftener/ny", "Opret aften"],
     [`/aftener/${DATE}`, "Aften"],
     [`/aftener/${DATE}/registrering`, "Registrering"],
+    [`/aftener/${DATE}/night-report`, "Night report"],
     [`/aftener/${DATE}/udgifter`, "Udgifter"],
     [`/aftener/${DATE}/historik`, "Historik"],
     ["/arrangorer", "Arrangører"],
@@ -313,6 +316,8 @@ test("hver side har sin egen titel", async ({ page }) => {
     await page.goto(path);
     await expect(page).toHaveTitle(`${title} – Natklubben`);
   }
+  // Leave the authenticated app before clearing its session to avoid a competing login redirect.
+  await page.goto("about:blank");
   await page.context().clearCookies();
   await page.goto("/login");
   await expect(page).toHaveTitle("Log ind – Natklubben");
@@ -328,7 +333,7 @@ test("sider og afsnit har rigtige overskrifter", async ({ page }) => {
   // The registration page: one page heading, and each card's title is a section heading.
   await openAsManager(page, `/aftener/${DATE}/registrering`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-  for (const section of ["Indtægter", "Gæster", "Kasseopgørelse (indebar)", "Night report", "Hvad mangler"]) {
+  for (const section of ["Indtægter", "Gæster", "Kasseopgørelse (indebar)", "Hvad mangler"]) {
     await expect(page.getByRole("heading", { level: 2, name: section, exact: true })).toBeVisible();
   }
 });
@@ -399,7 +404,7 @@ test.describe("tastatur", () => {
   });
 
   test("valgknapperne er én radiogruppe, der betjenes med piletasterne", async ({ page }) => {
-    await openAsManager(page, `/aftener/${DATE}/registrering`);
+    await openAsManager(page, `/aftener/${DATE}/night-report`);
     const group = page.getByRole("radiogroup", { name: "Stemning" });
     const radios = group.getByRole("radio");
     // Nothing is chosen yet, so the first option is the group's only Tab stop.

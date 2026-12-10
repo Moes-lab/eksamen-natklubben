@@ -138,6 +138,9 @@ telefonbredde):
 | Gæster (betalende · gæsteliste · bakkemønt · ledsagere) | 600 · 40 · 25 · 10 |
 | Night report | Stemning 4, aftenens forløb og noter til opfølgning |
 
+Vælg **Åbn night report** fra registreringen. Kontrollér datoen, udfyld rapporten, vælg
+**Gem night report**, og gå **Tilbage til registrering** for at afslutte aftenen.
+
 Forventet:
 
 - Omsætning i alt er **77.782,00 kr.** og markeret som foreløbig, fordi garderoben mangler. Night

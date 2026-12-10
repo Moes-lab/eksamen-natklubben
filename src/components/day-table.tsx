@@ -17,6 +17,7 @@ import {
   GOAL_METRIC_LABELS,
   SPECIAL_CONDITION_LABELS,
   formatDate,
+  formatTimestamp,
   weekdayName,
 } from "@/lib/format";
 
@@ -38,6 +39,7 @@ export function DayTable({ days, totals }: { days: PeriodDay[]; totals: PeriodTo
           <TableHead>Ugedag</TableHead>
           <TableHead>Events</TableHead>
           <TableHead>Status</TableHead>
+          <TableHead>Night report</TableHead>
           <TableHead className="text-right">Entré</TableHead>
           <TableHead className="text-right">Barsalg</TableHead>
           <TableHead className="text-right">Garderobe</TableHead>
@@ -64,6 +66,18 @@ export function DayTable({ days, totals }: { days: PeriodDay[]; totals: PeriodTo
             </TableCell>
             <TableCell className="min-w-40 whitespace-normal">
               <Status day={day} />
+            </TableCell>
+            <TableCell className="min-w-48 max-w-72 whitespace-normal wrap-anywhere">
+              {day.nightReport ? (
+                <div className="grid gap-1">
+                  <Link href={`/aftener/${day.date}/night-report`} className="font-medium underline">
+                    Åbn night report<span className="sr-only"> for {formatDate(day.date)}</span>
+                  </Link>
+                  <span className="text-xs text-muted-foreground">Gemt {formatTimestamp(day.nightReport.updatedAt)}</span>
+                  {day.nightReport.moodScore !== null && <span>Stemning {day.nightReport.moodScore}/5</span>}
+                  {day.nightReport.narrativePreview && <span>{day.nightReport.narrativePreview}</span>}
+                </div>
+              ) : <span className="text-muted-foreground">Ingen rapport</span>}
             </TableCell>
             <AmountCell ore={day.entranceOre} />
             <AmountCell ore={day.barOre} />
@@ -93,6 +107,7 @@ export function DayTable({ days, totals }: { days: PeriodDay[]; totals: PeriodTo
               .filter(Boolean)
               .join(" · ")}
           </TableCell>
+          <TableCell />
           <AmountCell ore={totals.entranceOre} />
           <AmountCell ore={totals.barOre} />
           <AmountCell ore={totals.wardrobeOre} />

@@ -137,7 +137,10 @@ function NightReportForm({ date, data }: { date: string; data: NightReport }) {
       ),
     onSuccess: async (saved) => {
       queryClient.setQueryData(["night-report", date], saved);
-      await queryClient.invalidateQueries({ queryKey: ["opening-day", date] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["opening-day", date] }),
+        queryClient.invalidateQueries({ queryKey: ["period-report"] }),
+      ]);
       toast.success("Night report gemt.");
     },
   });

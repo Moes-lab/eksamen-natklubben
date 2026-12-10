@@ -113,10 +113,12 @@ test("V8: the shift manager closes a complete evening, and the manager corrects 
   await page.getByRole("button", { name: "Gem gæstetal" }).click();
   await expect(page.getByTestId("guests-total")).toHaveText("583");
 
+  await page.getByRole("link", { name: "Åbn night report" }).click();
   await page.getByRole("radiogroup", { name: "Stemning" }).getByRole("radio", { name: "4" }).click();
   await page.getByLabel("Aftenens forløb").fill("Fuldt hus fra midnat.");
   await page.getByRole("button", { name: "Gem night report" }).click();
   await expect(page.getByText("Night report gemt.")).toBeVisible();
+  await page.getByRole("link", { name: "Tilbage til registrering" }).click();
 
   await page.getByLabel("Entré, beløb").fill("22.520,00");
   await page.getByRole("button", { name: "Gem indtægter" }).click();
