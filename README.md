@@ -68,7 +68,7 @@ Gendannelsen erstatter alle tal i databasen med backuppens og spørger først. `
 
 Kilde: [tasks.md](specs/001-resultat-pr-aften/tasks.md). Opdateres med `python3 scripts/readme-tasks.py`.
 
-**Samlet: 156 af 158 opgaver færdige.**
+**Samlet: 156 af 159 opgaver færdige.**
 
 | Fase | Indhold | Færdige | Status |
 | --- | --- | :-: | :-: |
@@ -84,6 +84,7 @@ Kilde: [tasks.md](specs/001-resultat-pr-aften/tasks.md). Opdateres med `python3 
 | Phase 10 | User Story 8 – Udvidet styring (Priority: P3) | 12/12 | ✅ |
 | Phase 11 | Polish og tværgående krav | 7/9 | 🟡 |
 | Phase 12 | Demodata | 4/4 | ✅ |
+| Phase 13 | Night report for shift manageren | 0/1 | ⬜ |
 
 <details><summary><b>Phase 1: Setup (fælles infrastruktur)</b> (12/12)</summary>
 
@@ -300,6 +301,12 @@ Kilde: [tasks.md](specs/001-resultat-pr-aften/tasks.md). Opdateres med `python3 
 - [x] **T156** Kør `seedDemo` fra src/instrumentation.ts efter seed og første manager, når `SEED_DEMO_DATA=true`, og tilføj…
 - [x] **T157** Integration test i tests/integration/demo-seed.test.ts: alle afsluttede demodage er komplette ifølge `getComp…
 - [x] **T158** Beskriv demodata i README.md og quickstart.md (afsnit 5): hvordan de slås til, hvilke brugere der oprettes, o…
+
+</details>
+
+<details><summary><b>Phase 13: Night report for shift manageren</b> (0/1)</summary>
+
+- [ ] **T159** Opret en selvstændig side til shift managerens night report for den valgte åbningsdag. Link til siden fra aft…
 
 </details>
 

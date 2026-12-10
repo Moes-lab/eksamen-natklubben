@@ -388,6 +388,14 @@ taste en hel sæson ind. Demodata er slået fra som standard og indsættes kun i
 
 ---
 
+## Phase 13: Night report for shift manageren
+
+- [ ] T159 [US2] Opret en selvstændig side til shift managerens night report for den valgte åbningsdag. Link til siden fra aftenens registrering, og genbrug rapportformularen, API'et og de eksisterende adgangsregler.
+
+**Acceptkriterium** — På mobil og desktop kan shift manageren åbne rapporten fra en valgt aften, se datoen og eventuelle tidligere indtastninger, udfylde formularen og gemme. Når siden åbnes igen, vises de gemte værdier for samme aften.
+
+---
+
 ## Dækning af P1-acceptkriterier (constitution V)
 
 | Story | Scenarier i spec.md | Test |
