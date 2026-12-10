@@ -98,6 +98,11 @@ Aldersgrænsen er udfyldt med ugedagens forslag (fredag og lørdag 21) og kan æ
 
 Beløb skrives i kroner med komma i brugerfladen. API'et bruger øre: 26.050,00 kr. = `2605000`.
 
+**Demodata (valgfrit):** Til demonstration uden scenarierne kan `SEED_DEMO_DATA=true` og
+`DEMO_USER_PASSWORD` sættes i `.env` før første start (README, Demodata). Så indsættes opdigtede
+aftener relativt til driftsdatoen og brugerne `demo.manager`, `demo.shift` og `demo.booker`.
+Scenarierne V1–V13 forudsætter en tom database, så de køres uden demodata.
+
 ## 6. Valideringsscenarier
 
 ### V1 · Adgang og roller (US-05, SC-007)
