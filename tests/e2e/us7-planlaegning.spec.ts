@@ -287,6 +287,7 @@ test("V10 step 3: when the evening comes, the night report has its event and org
 }) => {
   await logIn(page, SHIFT_MANAGER.username, shiftPassword);
   await page.goto(`/aftener/${STAFF_SATURDAY}/registrering`);
+  await page.getByRole("link", { name: "Åbn night report" }).click();
   await expect(page.getByText(`Arrangør: ${CREW_B}`)).toBeVisible();
   await expect(page.getByText("Tilføj et event først")).toHaveCount(0);
 });

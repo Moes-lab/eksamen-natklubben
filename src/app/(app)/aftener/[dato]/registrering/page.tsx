@@ -9,7 +9,6 @@ import { OpeningDayForm } from "@/components/forms/opening-day-form";
 import { CashCountSection } from "@/components/registration/cash-count-section";
 import { CompletenessPanel } from "@/components/registration/completeness-panel";
 import { GuestCountsSection } from "@/components/registration/guest-counts-section";
-import { NightReportSection } from "@/components/registration/night-report-section";
 import { RevenueSection } from "@/components/registration/revenue-section";
 import { ErrorState, Forbidden, Loading } from "@/components/states";
 import { Badge } from "@/components/ui/badge";
@@ -112,10 +111,15 @@ export default function RegistrationPage() {
       {closed ? <ClosedNotice day={d} isManager={isManager} /> : null}
       {editable ? (
         <>
+          <Link
+            href={`/aftener/${d.date}/night-report`}
+            className={cn(buttonVariants({ variant: "outline", size: "lg" }), "h-11 sm:justify-self-start")}
+          >
+            Åbn night report
+          </Link>
           <RevenueSection date={d.date} />
           <GuestCountsSection date={d.date} />
           <CashCountSection date={d.date} />
-          <NightReportSection date={d.date} events={d.events} />
         </>
       ) : null}
       {closed ? null : <CompletenessPanel date={d.date} />}
