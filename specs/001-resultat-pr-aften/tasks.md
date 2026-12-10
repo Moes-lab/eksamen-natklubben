@@ -362,13 +362,13 @@ barens resultat (US-08, US-09, US-10, US-13).
 
 **Purpose**: Klar til drift (constitution V, SC-003, SC-009, SC-010).
 
-- [ ] T146 Slå fuldstændighedstjekket til i tests/contract/openapi-contract.test.ts: alle 54 operationer i contracts/openapi.yaml skal findes i det genererede dokument
-- [ ] T147 [P] Opret scripts/perf.ts, der opretter 156 åbningsdage med indtægter, gæstetal og udgifter via API'et mod den kørende stak, måler `getResult` og `getPeriodReport` 10 gange hver, fejler over 2 sekunder og skriver test-results/perf.json (SC-003)
-- [ ] T148 [P] Opret scripts/backup.sh, scripts/backup.ps1, scripts/restore.sh og scripts/restore.ps1 med kommandoerne fra quickstart.md V13 (research R-17)
-- [ ] T149 [P] Gennemfør og dokumentér OWASP Top 10-gennemgangen (A01–A10) i docs/security-review.md med fund og rettelser, indtil der er 0 åbne fund (constitution IV, SC-010)
-- [ ] T150 [P] Opdater README.md med kort start-, test- og backupvejledning og links til specs/001-resultat-pr-aften/quickstart.md, plan.md og contracts/
-- [ ] T151 Gennemgå tilgængeligheden i `src/app/(app)/**` og `src/components/**`: labels på felter, fokusrækkefølge, tastaturbetjening, kontrast, og at tab og "mangler" aldrig kun vises med farve
-- [ ] T152 Kør quickstart.md V1–V13 på en ren maskine og gem resultatet pr. scenarie, ydelsesmålingen fra T147 og datoen for den afprøvede gendannelse i docs/testresultater.md (SC-009)
+- [X] T146 Slå fuldstændighedstjekket til i tests/contract/openapi-contract.test.ts: alle 54 operationer i contracts/openapi.yaml skal findes i det genererede dokument
+- [X] T147 [P] Opret scripts/perf.ts, der opretter 156 åbningsdage med indtægter, gæstetal og udgifter via API'et mod den kørende stak, måler `getResult` og `getPeriodReport` 10 gange hver, fejler over 2 sekunder og skriver test-results/perf.json (SC-003)
+- [X] T148 [P] Opret scripts/backup.sh, scripts/backup.ps1, scripts/restore.sh og scripts/restore.ps1 med kommandoerne fra quickstart.md V13 (research R-17)
+- [X] T149 [P] Gennemfør og dokumentér OWASP Top 10-gennemgangen (A01–A10) i docs/security-review.md med fund og rettelser, indtil der er 0 åbne fund (constitution IV, SC-010)
+- [X] T150 [P] Opdater README.md med kort start-, test- og backupvejledning og links til specs/001-resultat-pr-aften/quickstart.md, plan.md og contracts/
+- [X] T151 Gennemgå tilgængeligheden i `src/app/(app)/**` og `src/components/**`: labels på felter, fokusrækkefølge, tastaturbetjening, kontrast, og at tab og "mangler" aldrig kun vises med farve
+- [X] T152 Kør quickstart.md V1–V13 på en ren maskine og gem resultatet pr. scenarie, ydelsesmålingen fra T147 og datoen for den afprøvede gendannelse i docs/testresultater.md (SC-009)
 - [ ] T153 Gennemfør brugertesten med én testperson pr. rolle (SC-002: hel aften på højst 10 minutter målt med stopur; SC-004: hovedopgaven uden hjælp efter højst 10 minutters introduktion) og dokumentér den i docs/brugertest.md
 - [ ] T154 Afsluttende kontrol: alle test er grønne i CI, branch protection på main kræver jobbene test og e2e, der er 0 kendte åbne fejl, `git check-ignore .env` udskriver `.env`, og der er ingen hemmeligheder i docker-compose.yml, .env.example eller git-historikken (SC-010, quickstart.md afsnit 8)
 

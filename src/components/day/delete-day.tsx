@@ -71,9 +71,7 @@ export function DeleteDay({ day }: { day: OpeningDay }) {
   return (
     <Card role="region" aria-labelledby={`${id}-title`}>
       <CardHeader>
-        <CardTitle>
-          <h2 id={`${id}-title`}>Slet aftenen</h2>
-        </CardTitle>
+        <CardTitle id={`${id}-title`}>Slet aftenen</CardTitle>
         <CardDescription>
           En planlagt aften uden registreringer kan slettes, fx hvis den er aflyst. Events og lineup slettes
           med, og sletningen står i historikken.

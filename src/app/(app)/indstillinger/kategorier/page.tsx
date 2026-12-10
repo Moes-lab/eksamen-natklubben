@@ -239,9 +239,9 @@ function CategoryList({ categories }: { categories: ExpenseCategory[] }) {
         const headingId = `category-group-${group}`;
         return (
           <section key={group} aria-labelledby={headingId} className="grid gap-2">
-            <h2 id={headingId} className="font-semibold">
+            <h3 id={headingId} className="font-semibold">
               {EXPENSE_GROUP_LABELS[group]}
-            </h2>
+            </h3>
             <ul className="grid gap-2">
               {items.map((category) => (
                 <CategoryRow key={category.id} category={category} />

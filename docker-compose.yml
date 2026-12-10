@@ -1,8 +1,18 @@
 # Two services (research R-16). Secrets come from .env; ${VAR:?} stops compose if one is missing.
+
+# The logs (incl. the security log, docs/security-review.md A09) are kept, but rotated so they
+# cannot fill the disk: at most 3 files of 10 MB per service.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   app:
     build: .
     restart: unless-stopped
+    logging: *logging
     environment:
       DATABASE_URL: ${DATABASE_URL:?}
       COOKIE_SECURE: ${COOKIE_SECURE:?}
@@ -24,6 +34,7 @@ services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:?}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}

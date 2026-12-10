@@ -12,6 +12,7 @@ import { runInTransaction } from "@/server/repositories/tx";
 import { userRepository, type Role, type User } from "@/server/repositories/user.repository";
 import { auditService } from "./audit.service";
 import { LockedError, UnauthenticatedError, ValidationError } from "./errors";
+import { logSecurityEvent } from "./security-log";
 
 // Login with own sessions in the database (research R-07).
 
@@ -34,22 +35,32 @@ export const authService = {
     const user = await userRepository.findByUsername(username.trim().toLowerCase());
     if (!user || !user.isActive) {
       await verifyDummyPassword(password);
+      // Not the typed name: it could be a password typed into the wrong field.
+      logSecurityEvent("login failed: unknown or inactive user");
       throw new UnauthenticatedError(LOGIN_FAILED_MESSAGE);
     }
 
     if (user.lockedUntil && user.lockedUntil > now) {
       const seconds = Math.ceil((user.lockedUntil.getTime() - now.getTime()) / 1000);
+      logSecurityEvent(`login refused: account ${user.username} is locked`);
       throw new LockedError(seconds);
     }
 
     if (!(await verifyPassword(user.passwordHash, password))) {
       const attempts = user.failedLoginAttempts + 1;
+      const locks = attempts >= MAX_FAILED_ATTEMPTS;
       await userRepository.update(
         user.id,
-        attempts >= MAX_FAILED_ATTEMPTS
+        locks
           ? { failedLoginAttempts: 0, lockedUntil: new Date(now.getTime() + LOCK_MS) }
           : { failedLoginAttempts: attempts },
       );
+      logSecurityEvent(`login failed: user ${user.username} (attempt ${attempts}/${MAX_FAILED_ATTEMPTS})`);
+      if (locks) {
+        logSecurityEvent(
+          `account ${user.username} locked for ${LOCK_MS / 60_000} minutes after ${MAX_FAILED_ATTEMPTS} failed logins`,
+        );
+      }
       throw new UnauthenticatedError(LOGIN_FAILED_MESSAGE);
     }
 
@@ -66,6 +77,7 @@ export const authService = {
         tx,
       );
     });
+    logSecurityEvent(`login ok: user ${user.username}`);
     return { token, user: updated ?? user, expiresAt };
   },
 

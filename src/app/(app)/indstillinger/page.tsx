@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 // The manager's settings: users, expense categories (US-08) and goals per weekday (US-09).
+
+export const metadata: Metadata = { title: "Indstillinger" };
 
 const SETTINGS = [
   { href: "/indstillinger/brugere", title: "Brugere", description: "Opret brugere, skift rolle og deaktivér." },

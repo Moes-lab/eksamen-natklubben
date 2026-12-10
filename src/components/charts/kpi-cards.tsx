@@ -1,11 +1,10 @@
 import { TrendingDownIcon } from "lucide-react";
 import type { ReactNode } from "react";
-import { MissingValue } from "@/components/missing-value";
+import { Money } from "@/components/money";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import type { components } from "@/lib/api/schema";
 import { formatCount } from "@/lib/format";
-import { formatOre } from "@/lib/money";
 
 // The dashboard's key figures (US-03, FR-021) as shadcn/ui cards. The values are the
 // period totals from GET /reports/period, so they match the charts and the table.
@@ -63,7 +62,7 @@ export function KpiCards({ totals }: { totals: PeriodTotals }) {
 
 /** Kroner without tabular figures: a standalone value reads better with proportional digits. */
 function Kroner({ ore }: { ore: number | null }) {
-  return <MissingValue value={ore}>{ore === null ? null : formatOre(ore)}</MissingValue>;
+  return <Money ore={ore} className="proportional-nums" />;
 }
 
 function Kpi({
@@ -82,7 +81,9 @@ function Kpi({
   return (
     <Card size="sm">
       <CardHeader>
-        <CardDescription>{label}</CardDescription>
+        {/* Two cards side by side on a phone: a long word may break rather than be cut off when
+            the user sets wider text spacing (WCAG 1.4.12). */}
+        <CardDescription className="wrap-anywhere">{label}</CardDescription>
       </CardHeader>
       <CardContent className="grid gap-1">
         <div className="flex items-center gap-2">

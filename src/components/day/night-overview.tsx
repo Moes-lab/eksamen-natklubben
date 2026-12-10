@@ -168,7 +168,7 @@ function ReportBody({ date, report }: { date: string; report: NightReport }) {
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-        <h2 className="font-medium">Night report</h2>
+        <h3 className="font-medium">Night report</h3>
         {by && report.updatedAt ? (
           <p className="text-xs text-muted-foreground">
             Senest gemt af {by} {savedAtFormat.format(new Date(report.updatedAt))}

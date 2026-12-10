@@ -150,7 +150,9 @@ function Figure({
 }) {
   return (
     <div className="grid content-start gap-1 rounded-lg bg-muted/50 p-3">
-      <dt className="text-sm text-muted-foreground">{label}</dt>
+      {/* Two figures side by side on a phone: a long word may break rather than run into the
+          next figure when the user sets wider text spacing (WCAG 1.4.12). */}
+      <dt className="text-sm wrap-anywhere text-muted-foreground">{label}</dt>
       <dd data-testid={testId} className="text-lg font-semibold">
         <Money ore={ore} className="proportional-nums" />
       </dd>
@@ -280,7 +282,7 @@ function BarFigure({ label, ore, testId }: { label: string; ore: number | null; 
     <div>
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd data-testid={testId} className="font-medium">
-        <MissingValue value={ore}>{ore === null ? null : formatOre(ore)}</MissingValue>
+        <Money ore={ore} className="proportional-nums" />
       </dd>
     </div>
   );

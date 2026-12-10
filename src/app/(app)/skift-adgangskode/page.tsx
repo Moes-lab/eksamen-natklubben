@@ -68,7 +68,9 @@ export default function ChangePasswordPage() {
   return (
     <Card className="mx-auto w-full max-w-sm">
       <CardHeader>
-        <CardTitle className="text-xl">Skift adgangskode</CardTitle>
+        <CardTitle asChild className="text-xl">
+          <h1>Skift adgangskode</h1>
+        </CardTitle>
       </CardHeader>
       <CardContent>
         <form onSubmit={handleSubmit} className="grid gap-4">

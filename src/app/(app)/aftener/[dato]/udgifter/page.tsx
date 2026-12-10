@@ -196,7 +196,10 @@ function ExpenseRow({ expense, role, readOnly }: { expense: Expense; role: Role;
         {expense.dj ? <span className="text-muted-foreground">DJ: {expense.dj.name}</span> : null}
         {expense.allocationGroupId ? (
           <span>
-            <Badge variant="outline">Fordelt på flere aftener</Badge>
+            {/* The badge's text may wrap when the row is narrow, so the card never cuts it off. */}
+            <Badge variant="outline" className="h-auto whitespace-normal">
+              Fordelt på flere aftener
+            </Badge>
           </span>
         ) : null}
       </div>

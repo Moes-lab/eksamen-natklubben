@@ -199,9 +199,9 @@ function GoalForm({ initial }: { initial: GoalList }) {
                   aria-labelledby={headingId}
                   className="grid gap-3 border-b border-border pb-4 last:border-b-0 last:pb-0 md:grid-cols-[7rem_repeat(3,minmax(0,1fr))] md:items-start md:pb-3"
                 >
-                  <h2 id={headingId} className="font-medium md:flex md:h-11 md:items-center">
+                  <h3 id={headingId} className="font-medium md:flex md:h-11 md:items-center">
                     {capitalize(name)}
-                  </h2>
+                  </h3>
                   {METRICS.map(({ metric, kind, unit }) => {
                     const key = fieldKey(weekday, metric);
                     return (

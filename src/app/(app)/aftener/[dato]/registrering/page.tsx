@@ -31,9 +31,9 @@ function ClosedNotice({ day, isManager }: { day: OpeningDay; isManager: boolean 
   return (
     <Card role="region" aria-labelledby={headingId}>
       <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+        <CardTitle id={headingId} className="flex items-center gap-2">
           <LockIcon aria-hidden className="size-4 shrink-0" />
-          <h2 id={headingId}>Aftenen er afsluttet</h2>
+          Aftenen er afsluttet
         </CardTitle>
       </CardHeader>
       <CardContent className="grid gap-3">
