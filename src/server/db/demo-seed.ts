@@ -57,7 +57,7 @@ const DEMO_USERS: ReadonlyArray<{
   { username: "demo.inaktiv", displayName: "Demo Inaktiv", role: "booker", isActive: false },
 ];
 
-const ORGANIZERS = ["Crew Nord", "Kollektiv Bas", "Studenterforeningen", "Baggen Booking"];
+const ORGANIZERS = ["Crew Nord", "Kollektiv Bas", "Studenterforeningen", "Natklub Booking"];
 
 const DJS: ReadonlyArray<{ name: string; origin: DjOrigin }> = [
   { name: "Nattergal", origin: "local" },
