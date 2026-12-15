@@ -68,7 +68,7 @@ Gendannelsen erstatter alle tal i databasen med backuppens og spørger først. `
 
 Kilde: [tasks.md](specs/001-resultat-pr-aften/tasks.md). Opdateres med `python3 scripts/readme-tasks.py`.
 
-**Samlet: 157 af 159 opgaver færdige.**
+**Samlet: 158 af 159 opgaver færdige.**
 
 | Fase | Indhold | Færdige | Status |
 | --- | --- | :-: | :-: |
@@ -82,7 +82,7 @@ Kilde: [tasks.md](specs/001-resultat-pr-aften/tasks.md). Opdateres med `python3 
 | Phase 8 | User Story 6 – Komplet og sporbar registrering (Priority: P2) | 8/8 | ✅ |
 | Phase 9 | User Story 7 – Planlægge aftener og sammenligne retvisende (Priority: P2) | 9/9 | ✅ |
 | Phase 10 | User Story 8 – Udvidet styring (Priority: P3) | 12/12 | ✅ |
-| Phase 11 | Polish og tværgående krav | 7/9 | 🟡 |
+| Phase 11 | Polish og tværgående krav | 8/9 | 🟡 |
 | Phase 12 | Demodata | 4/4 | ✅ |
 | Phase 13 | Night report for shift manageren | 1/1 | ✅ |
 
@@ -281,7 +281,7 @@ Kilde: [tasks.md](specs/001-resultat-pr-aften/tasks.md). Opdateres med `python3 
 
 </details>
 
-<details><summary><b>Phase 11: Polish og tværgående krav</b> (7/9)</summary>
+<details><summary><b>Phase 11: Polish og tværgående krav</b> (8/9)</summary>
 
 - [x] **T146** Slå fuldstændighedstjekket til i tests/contract/openapi-contract.test.ts: alle 54 operationer i contracts/ope…
 - [x] **T147** Opret scripts/perf.ts, der opretter 156 åbningsdage med indtægter, gæstetal og udgifter via API'et mod den kø…
@@ -291,7 +291,7 @@ Kilde: [tasks.md](specs/001-resultat-pr-aften/tasks.md). Opdateres med `python3 
 - [x] **T151** Gennemgå tilgængeligheden i `src/app/(app)/**` og `src/components/**`: labels på felter, fokusrækkefølge, tas…
 - [x] **T152** Kør quickstart.md V1–V13 på en ren maskine og gem resultatet pr. scenarie, ydelsesmålingen fra T147 og datoen…
 - [ ] **T153** Gennemfør brugertesten med én testperson pr. rolle (SC-002: hel aften på højst 10 minutter målt med stopur; S…
-- [ ] **T154** Afsluttende kontrol: alle test er grønne i CI, branch protection på main kræver jobbene test og e2e, der er 0…
+- [x] **T154** Afsluttende kontrol: alle test er grønne i CI, branch protection på main kræver jobbene test og e2e, der er 0…
 
 </details>
 

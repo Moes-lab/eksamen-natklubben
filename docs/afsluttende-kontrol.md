@@ -3,8 +3,8 @@
 | | |
 | --- | --- |
 | Opgave | T154 – afsluttende kontrol før idriftsættelse (SC-010 og [quickstart.md](../specs/001-resultat-pr-aften/quickstart.md) afsnit 8) |
-| Dato | 10.12.2026 |
-| Status | **Ikke afsluttet.** Alt, der kan kontrolleres i filerne og lokalt, er kontrolleret og bestået. Fire punkter kræver git og GitHub og udføres af gruppen, når Phase 11 er pushet. Brugertesten ([brugertest.md](brugertest.md), T153) mangler også. |
+| Dato | 10.12.2026 og 15.12.2026 |
+| Status | **Bestået med én godkendt afvigelse.** Alle punkter er kontrolleret og bestået undtagen branch protection, som GitHub ikke tilbyder for private repoer på gratisplanen. Gruppen godkendte afvigelsen 15.12.2026 (se Afvigelse nedenfor). Brugertesten ([brugertest.md](brugertest.md), T153) er ikke gennemført. |
 
 ## Kontrolleret 10.12.2026
 
@@ -30,14 +30,22 @@
 | --- | --- | --- |
 | K-1 | `npm test` og `npm run test:contract` skrev begge JUnit-filen `test-results/vitest.xml`. I CI kører de lige efter hinanden. Derfor havde artefaktet `test-results` kun kontrakttestens 3 test og ikke alle 380. | Hver delkørsel skriver nu sin egen fil ([package.json](../package.json)): `test:contract` skriver `contract.xml`, `test:unit` skriver `unit.xml`, og `test:integration` skriver `integration.xml`. `vitest.xml` er altid hele kørslen. Prøvet før og efter rettelsen: Før blev `vitest.xml` overskrevet af kontraktkørslen. Efter var den uændret med alle 380 test. |
 
-## Mangler: gruppen gør det med git og GitHub
+## Kontrolleret med git og GitHub 15.12.2026
 
-| Punkt | Sådan | Bestået når |
+Kontrolleret på `main` (commit `1bc7faf`, svarer til `origin/main`).
+
+| Punkt | Sådan | Resultat |
 | --- | --- | --- |
-| `.env` er ignoreret | Kommando 1 nedenfor | Den udskriver `.env` |
-| Hemmeligheder i git-historikken | Kommando 2 og 3 nedenfor | Kommando 2 udskriver intet. Kommando 3 udskriver kun adresserne med `changeme` og `citestpassword123`. |
-| Alle test er grønne i CI | Push branchen, og åbn en pull request mod `main` | Begge job er grønne: "Lint, typecheck og test" og "E2E mod compose-stakken" |
-| Branch protection på `main` | GitHub → Settings → Branches → regel for `main`. Slå "Require a pull request before merging" og "Require status checks to pass before merging" til, og vælg de to job. | En pull request med et rødt job kan ikke merges |
+| `.env` er ignoreret | Kommando 1 nedenfor | Bestået. Udskriver `.env`. |
+| Hemmeligheder i git-historikken | Kommando 2 og 3 nedenfor, over alle branches | Bestået. Kommando 2 finder 0 træf. Kommando 3 finder kun `changeme` (pladsholder) og `citestpassword123` (CI). Den eneste `.env`-fil, der nogensinde er committet, er `.env.example`. |
+| Alle test er grønne i CI | `gh run list --branch main` | Bestået. Den seneste kørsel på `main` (merge af PR #12) er grøn i begge job: "Lint, typecheck og test" og "E2E mod compose-stakken". De fem seneste kørsler på `main` (PR #8–#12) er alle grønne. |
+| Branch protection på `main` | `gh api repos/…/branches/main/protection` | **Ikke mulig.** GitHub svarer 403: "Upgrade to GitHub Pro or make this repository public to enable this feature." Det samme gælder rulesets. Se Afvigelse. |
+
+## Afvigelse: branch protection
+
+Repoet er privat og ligger på GitHubs gratisplan. Her kan hverken branch protection eller rulesets slås til. Kravet kan kun opfyldes ved at gøre repoet offentligt eller købe GitHub Pro, og det besluttes af gruppen, ikke i denne kontrol.
+
+I stedet gælder arbejdsgangen fra constitution: alt merges til `main` via pull request, og CI kører på hver pull request og på `main`. Alle merges i historikken (PR #8–#12) er sket på den måde med grøn CI. Forskellen er, at GitHub ikke teknisk forhindrer et push direkte til `main` eller en merge med rødt job. Det afhænger af gruppens disciplin.
 
 Kommandoerne køres i Git Bash i projektmappen:
 
@@ -52,8 +60,6 @@ git log --all -p | grep -nE 'AKIA[0-9A-Z]{16}|ghp_[A-Za-z0-9]{30,}|github_pat_[A
 git log --all -p | grep -ioE 'postgres(ql)?://[a-z0-9_]+:[a-z0-9_-]+@' | sort -u
 ```
 
-GitHub viser kun de job under "Require status checks", som har kørt i repoet inden for den seneste uge. Åbn derfor pull requesten, før reglen oprettes.
-
 ## Ved idriftsættelse
 
 | Punkt | Sådan |
@@ -61,8 +67,7 @@ GitHub viser kun de job under "Require status checks", som har kørt i repoet in
 | `COOKIE_SECURE=true` | Sættes i `.env`, og appen kører bag en HTTPS-reverse proxy. Med `false` sender browseren også session-cookien over HTTP. |
 | Den første managers adgangskode | Systemet kræver en ny adgangskode ved første login (V1). Kontrollér, at det er gjort, før klubben tager systemet i brug. |
 
-## Når alt er bestået
+## Det, der står tilbage
 
-1. Gennemfør brugertesten efter [brugertest.md](brugertest.md). Fund med alvor "høj" rettes og testes igen.
-2. Sæt T153 og T154 til `[X]` i [tasks.md](../specs/001-resultat-pr-aften/tasks.md), og kør `python3 scripts/readme-tasks.py`, så README viser 154 af 154.
-3. Skriv status og dato øverst i dette dokument.
+1. Brugertesten (T153) er ikke gennemført, fordi gruppen ikke havde testpersoner før afleveringen. Se [brugertest.md](brugertest.md).
+2. Afvigelsen om branch protection er godkendt af gruppen 15.12.2026, og T154 er sat til `[X]` i [tasks.md](../specs/001-resultat-pr-aften/tasks.md).
