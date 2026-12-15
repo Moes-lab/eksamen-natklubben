@@ -370,7 +370,7 @@ barens resultat (US-08, US-09, US-10, US-13).
 - [X] T151 Gennemgå tilgængeligheden i `src/app/(app)/**` og `src/components/**`: labels på felter, fokusrækkefølge, tastaturbetjening, kontrast, og at tab og "mangler" aldrig kun vises med farve
 - [X] T152 Kør quickstart.md V1–V13 på en ren maskine og gem resultatet pr. scenarie, ydelsesmålingen fra T147 og datoen for den afprøvede gendannelse i docs/testresultater.md (SC-009)
 - [ ] T153 Gennemfør brugertesten med én testperson pr. rolle (SC-002: hel aften på højst 10 minutter målt med stopur; SC-004: hovedopgaven uden hjælp efter højst 10 minutters introduktion) og dokumentér den i docs/brugertest.md
-- [ ] T154 Afsluttende kontrol: alle test er grønne i CI, branch protection på main kræver jobbene test og e2e, der er 0 kendte åbne fejl, `git check-ignore .env` udskriver `.env`, og der er ingen hemmeligheder i docker-compose.yml, .env.example eller git-historikken (SC-010, quickstart.md afsnit 8)
+- [X] T154 Afsluttende kontrol: alle test er grønne i CI, branch protection på main kræver jobbene test og e2e, der er 0 kendte åbne fejl, `git check-ignore .env` udskriver `.env`, og der er ingen hemmeligheder i docker-compose.yml, .env.example eller git-historikken (SC-010, quickstart.md afsnit 8)
 
 ---
 

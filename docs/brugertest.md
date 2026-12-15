@@ -4,7 +4,7 @@
 | --- | --- |
 | Opgave | T153 – brugertest med én testperson pr. rolle |
 | Krav | **SC-002:** En shift manager registrerer en hel aften (indtægter, gæstetal og night report) på højst 10 minutter, målt med stopur (NF-04). **SC-004:** En ny bruger løser sin rolles hovedopgave uden hjælp efter højst 10 minutters introduktion. Det skal gælde for 3 af 3 testpersoner (NF-06). |
-| Status | **Ikke gennemført.** Dokumentet er protokollen for testen. Felterne markeret _udfyldes_ skrives ind under og efter testen. |
+| Status | **Ikke gennemført før afleveringen.** Gruppen havde ingen testpersoner til rådighed. SC-002 (en hel aften på højst 10 minutter) og SC-004 (hovedopgaven uden hjælp) er derfor ikke målt med brugere. Forløbene er kun vist at virke med E2E-testene nedenfor. Dokumentet er protokollen, så testen kan gennemføres senere. Felterne markeret _udfyldes_ skrives ind under og efter testen. |
 | Dato | _udfyldes_ |
 | Testleder | _udfyldes (rolle, fx "studerende i gruppen")_ |
 
